@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronLeft, ChevronRight, CircleAlert, Pencil } from '@lucide/vue';
-import type { ProjectNeighborsDto } from '@vgen/shared';
+import { ArrowLeft, CircleAlert, Pencil, Trash2 } from '@lucide/vue';
 import { nextTick, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,13 +13,13 @@ const props = defineProps<{
   status: ProjectStatusView;
   saving: boolean;
   failed: boolean;
-  /** Place in the projects list and the neighbours; null while loading. */
-  neighbors: ProjectNeighborsDto | null;
+  removing: boolean;
 }>();
 
 const emit = defineEmits<{
   rename: [name: string];
   retry: [];
+  remove: [];
 }>();
 
 const editing = ref(false);
@@ -50,36 +49,13 @@ const TONE_CLASS: Record<ProjectStatusView['tone'], string> = {
 
 <template>
   <div class="grid gap-2">
-    <div class="flex items-center justify-between gap-4">
-      <RouterLink
-        :to="routeTo.projects()"
-        class="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft class="size-4" /> Projects
-      </RouterLink>
-      <!-- Review project after project without going back to the table (its order: newest first). -->
-      <nav v-if="neighbors" class="flex items-center gap-1 text-sm" aria-label="Neighbouring projects">
-        <Button v-if="neighbors.previous" variant="ghost" size="sm" as-child>
-          <RouterLink
-            :to="routeTo.project(neighbors.previous.id)"
-            :title="`Previous: ${neighbors.previous.name}`"
-          >
-            <ChevronLeft /> Prev
-          </RouterLink>
-        </Button>
-        <Button v-else variant="ghost" size="sm" disabled><ChevronLeft /> Prev</Button>
-        <span class="px-1 tabular-nums text-muted-foreground"
-          >{{ neighbors.position }} / {{ neighbors.total }}</span
-        >
-        <Button v-if="neighbors.next" variant="ghost" size="sm" as-child>
-          <RouterLink :to="routeTo.project(neighbors.next.id)" :title="`Next: ${neighbors.next.name}`">
-            Next <ChevronRight />
-          </RouterLink>
-        </Button>
-        <Button v-else variant="ghost" size="sm" disabled>Next <ChevronRight /></Button>
-      </nav>
-    </div>
-    <div class="flex flex-wrap items-end justify-between gap-4">
+    <RouterLink
+      :to="routeTo.projects()"
+      class="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft class="size-4" /> Projects
+    </RouterLink>
+    <div class="flex items-start justify-between gap-4">
       <div class="min-w-0 space-y-1">
         <Input
           v-if="editing"
@@ -101,8 +77,8 @@ const TONE_CLASS: Record<ProjectStatusView['tone'], string> = {
           <span class="truncate">{{ name }}</span>
           <Pencil class="size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100" />
         </button>
-        <p class="text-sm text-muted-foreground">
-          {{ templateName }} ·
+        <p class="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+          <span>{{ templateName }} ·</span>
           <RouterLink
             v-if="status.renderId"
             :to="routeTo.renders()"
@@ -112,16 +88,26 @@ const TONE_CLASS: Record<ProjectStatusView['tone'], string> = {
             {{ status.label }}
           </RouterLink>
           <span v-else :class="TONE_CLASS[status.tone]">{{ status.label }}</span>
-          <template v-if="status.editedSinceRender"> · edited since</template>
+          <span v-if="status.editedSinceRender">· edited since</span>
+          <span>·</span>
+          <template v-if="failed">
+            <span class="inline-flex items-center gap-1 text-destructive">
+              <CircleAlert class="size-4" /> Not saved
+            </span>
+            <Button variant="outline" size="sm" class="h-6 px-2" @click="emit('retry')">Retry</Button>
+          </template>
+          <span v-else>{{ saving ? 'Saving…' : 'Saved' }}</span>
         </p>
       </div>
-      <div class="flex items-center gap-2 text-sm text-muted-foreground">
-        <template v-if="failed">
-          <CircleAlert class="size-4 text-destructive" /> Not saved
-          <Button variant="outline" size="sm" @click="emit('retry')">Retry</Button>
-        </template>
-        <span v-else>{{ saving ? 'Saving…' : 'Saved' }}</span>
-      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        class="shrink-0 text-destructive hover:text-destructive"
+        :disabled="removing"
+        @click="emit('remove')"
+      >
+        <Trash2 /> {{ removing ? 'Deleting…' : 'Delete' }}
+      </Button>
     </div>
   </div>
 </template>

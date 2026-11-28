@@ -11,11 +11,19 @@ import {
   type UpdateProjectRequest,
 } from '@vgen/shared';
 import { computed, onScopeDispose, readonly, ref, shallowRef, type ComputedRef, type Ref } from 'vue';
-import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router';
+import { useConfirm } from '@/composables/useConfirm';
 import { useNotify } from '@/composables/useNotify';
+import { arrowStep } from '@/lib/arrow-navigation';
 import { localTimeZone } from '@/lib/days';
 import { projectStatus, type ProjectStatusView } from '@/lib/project-status';
-import { useProjectNeighborsQuery, useProjectQuery, useUpdateProjectMutation } from '@/queries/projects';
+import { routeTo } from '@/lib/routes';
+import {
+  useDeleteProjectsMutation,
+  useProjectNeighborsQuery,
+  useProjectQuery,
+  useUpdateProjectMutation,
+} from '@/queries/projects';
 import { useRenderLiveSync } from '@/queries/renders';
 import type { DraftMedia } from '@/stores/compose-draft';
 import { PROJECT_SAVE_DEBOUNCE_MS } from '@/features/compose/constants';
@@ -37,6 +45,9 @@ export interface ProjectSession {
   readonly status: ComputedRef<ProjectStatusView>;
   /** Place in the projects list and the neighbours (Prev / Next); null while loading. */
   readonly neighbors: ComputedRef<ProjectNeighborsDto | null>;
+  /** Asks, deletes the project and opens the next one (else the previous one, else the list). */
+  readonly remove: () => Promise<void>;
+  readonly removing: ComputedRef<boolean>;
 }
 
 export interface ProjectDraftState extends ComposeDraftState {
@@ -56,7 +67,10 @@ export const useProjectDraft = (
   report: (line: string) => void,
 ): ProjectDraftState => {
   const notify = useNotify();
+  const confirm = useConfirm();
+  const router = useRouter();
   const update = useUpdateProjectMutation();
+  const deleteMutation = useDeleteProjectsMutation();
   const live = useProjectQuery(project.id);
   const neighbors = useProjectNeighborsQuery(project.id);
   // Render events keep the header's "Rendering 40%" / "Rendered 14:05" current.
@@ -129,9 +143,50 @@ export const useProjectDraft = (
     schedule({ settings: { ...sanitized.value } });
   }
 
+  // Unsaved changes of a project being deleted are dropped, not sent to a missing project.
+  const discard = async (): Promise<void> => {
+    clearTimeout(timer);
+    timer = undefined;
+    pending = {};
+    if (inFlight) await inFlight;
+    pending = {};
+    saving.value = false;
+  };
+
+  const remove = async (): Promise<void> => {
+    const confirmed = await confirm({
+      title: `Delete “${name.value}”?`,
+      description: 'Its settings are deleted permanently. Renders made from it stay in Renders.',
+      confirmLabel: 'Delete',
+      tone: 'destructive',
+    });
+    if (!confirmed) return;
+    // Read before the delete: the list's neighbours are refetched after it.
+    const around = neighbors.data.value;
+    const goTo = around?.next ?? around?.previous ?? null;
+    await discard();
+    try {
+      await deleteMutation.mutateAsync([project.id]);
+    } catch (error) {
+      notify.error('Could not delete the project', error);
+      return;
+    }
+    notify.success('Project deleted');
+    await router.replace(goTo ? routeTo.project(goTo.id) : routeTo.projects());
+  };
+
   onBeforeRouteLeave(flush);
   // Prev / Next stays on the same route (another id): write the pending changes first too.
   onBeforeRouteUpdate(flush);
+  // ← / → do what Prev / Next do (unless focus is on something that uses the arrows itself).
+  useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+    const step = arrowStep(event, event.target instanceof HTMLElement ? event.target : null);
+    const around = neighbors.data.value;
+    const goTo = step && around ? (step === 'next' ? around.next : around.previous) : null;
+    if (!goTo) return;
+    event.preventDefault();
+    void router.push(routeTo.project(goTo.id));
+  });
   // Closing the tab cannot wait for a request: ask the browser to warn instead.
   useEventListener(window, 'beforeunload', (event: BeforeUnloadEvent) => {
     if (saving.value) event.preventDefault();
@@ -180,6 +235,8 @@ export const useProjectDraft = (
       retry: send,
       lastRender: computed(() => live.data.value?.lastRender ?? project.lastRender),
       neighbors: computed(() => neighbors.data.value ?? null),
+      remove,
+      removing: computed(() => deleteMutation.isPending.value),
       status: computed(() =>
         projectStatus(
           {
