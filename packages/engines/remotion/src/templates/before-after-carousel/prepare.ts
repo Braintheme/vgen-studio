@@ -11,6 +11,7 @@ import {
   type SharpenLevel,
   type Size,
 } from '@vgen/shared';
+import { unitOf } from '../../core/slides/geometry.js';
 import { placePhoto, slideCells, type Anchor, type Framing, type SlideCells, type Split } from './layout.js';
 
 /** The props the geometry depends on. */
@@ -24,8 +25,7 @@ export interface CarouselGeometryProps {
   };
 }
 
-/** Design sizes are for 1080 px on the short side. */
-export const unitOf = (frame: Size): number => Math.min(frame.width, frame.height) / 1080;
+export { unitOf };
 
 /** The two halves of a slide in output (CSS) pixels: the same math in the composition and here. */
 export const carouselCells = (frame: Size, gap: number, split: Split): SlideCells =>
