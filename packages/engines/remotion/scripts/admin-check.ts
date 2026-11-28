@@ -3,7 +3,7 @@
 // Usage: pnpm --filter @vgen/engine-remotion admin-check [--path=/media] [--click="Clean up unused"]
 //        (no --path: every main page, the compose screen of every template and a project editor)
 //        [--setup="localStorage.setItem(...)"] [--eval="<js after load>"]
-//        [--screenshot=/app/fixtures/renders/admin.png]
+//        [--screenshot=/app/fixtures/renders/admin.png] [--scale=2] [--width=1440] [--height=1100]
 import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -20,6 +20,10 @@ const { values } = parseArgs({
     eval: { type: 'string' },
     /** PNG of the (last) checked page, e.g. `/app/fixtures/renders/admin.png`. */
     screenshot: { type: 'string' },
+    /** Device pixel ratio of the page (2 for crisp screenshots) and its viewport in CSS pixels. */
+    scale: { type: 'string', default: '1' },
+    width: { type: 'string', default: '1440' },
+    height: { type: 'string', default: '1100' },
     wait: { type: 'string', default: '12000' },
     admin: { type: 'string', default: process.env['ADMIN_URL'] ?? 'http://admin:5173' },
     api: { type: 'string', default: process.env['API_URL'] ?? 'http://api:3000/api/v1' },
@@ -113,9 +117,9 @@ try {
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', {
-    width: 1440,
-    height: 1100,
-    deviceScaleFactor: 1,
+    width: Number(values.width),
+    height: Number(values.height),
+    deviceScaleFactor: Number(values.scale),
     mobile: false,
   });
 

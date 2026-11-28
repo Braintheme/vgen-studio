@@ -2,7 +2,8 @@
 
 Local, single-user service that renders short social videos from motion templates (NestJS API,
 BullMQ workers per render engine, Vue 3 + shadcn-vue admin, Remotion as the first engine).
-Start with [README.md](README.md); details in [docs/](docs/).
+Start with [README.md](README.md) (overview) and [docs/development.md](docs/development.md)
+(commands, API, tests, version rules); details in [docs/](docs/).
 
 ## Working rules (agreed with the owner)
 
