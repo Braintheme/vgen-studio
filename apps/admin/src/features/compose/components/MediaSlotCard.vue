@@ -23,13 +23,17 @@ const uploading = computed(() => props.mediaSlot.uploadProgress !== null);
 
 <template>
   <div class="grid gap-2">
-    <div class="flex items-baseline justify-between gap-2">
-      <span class="text-sm font-medium">
+    <!-- One line in every slot, so cards side by side stay aligned; the full description on hover. -->
+    <div class="flex min-w-0 items-baseline justify-between gap-3">
+      <span class="shrink-0 text-sm font-medium whitespace-nowrap">
         {{ mediaSlot.label }}<span v-if="mediaSlot.required" class="text-destructive"> *</span>
       </span>
-      <span v-if="mediaSlot.description" class="truncate text-xs text-muted-foreground">{{
-        mediaSlot.description
-      }}</span>
+      <span
+        v-if="mediaSlot.description"
+        class="min-w-0 truncate text-xs text-muted-foreground"
+        :title="mediaSlot.description"
+        >{{ mediaSlot.description }}</span
+      >
     </div>
     <div class="relative">
       <FileDropzone

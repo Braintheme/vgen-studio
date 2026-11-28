@@ -53,14 +53,18 @@ const onDrop = (index: number): void => {
 
 <template>
   <div class="grid gap-2">
-    <div class="flex items-baseline justify-between gap-2">
-      <span class="text-sm font-medium">
+    <div class="flex min-w-0 items-baseline justify-between gap-3">
+      <span class="shrink-0 text-sm font-medium whitespace-nowrap">
         {{ mediaSlot.label }}<span v-if="mediaSlot.required" class="text-destructive"> *</span>
         <span class="ml-1 text-xs font-normal text-muted-foreground">
           {{ mediaSlot.assets.length }} / {{ mediaSlot.maxItems }}
         </span>
       </span>
-      <span v-if="mediaSlot.description" class="truncate text-xs text-muted-foreground">
+      <span
+        v-if="mediaSlot.description"
+        class="min-w-0 truncate text-xs text-muted-foreground"
+        :title="mediaSlot.description"
+      >
         {{ mediaSlot.description }}
       </span>
     </div>

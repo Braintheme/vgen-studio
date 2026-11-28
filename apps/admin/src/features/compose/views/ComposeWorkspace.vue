@@ -7,6 +7,7 @@ import MediaSlotsPanel from '@/features/compose/components/MediaSlotsPanel.vue';
 import PresetBar from '@/features/compose/components/PresetBar.vue';
 import PreviewPanel from '@/features/compose/components/PreviewPanel.vue';
 import ProjectEditorHeader from '@/features/compose/components/ProjectEditorHeader.vue';
+import ProjectNeighborsNav from '@/features/compose/components/ProjectNeighborsNav.vue';
 import { useComposeScreen } from '@/features/compose/composables/useComposeScreen';
 
 /**
@@ -30,9 +31,10 @@ const screen = useComposeScreen(props.template, props.project);
     :status="screen.project.status.value"
     :saving="screen.project.saving.value"
     :failed="screen.project.failed.value"
-    :neighbors="screen.project.neighbors.value"
+    :removing="screen.project.removing.value"
     @rename="screen.project.rename"
     @retry="screen.project.retry"
+    @remove="screen.project.remove"
   />
   <PageHeader v-else :title="screen.template.name" :description="screen.template.description" />
   <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -68,7 +70,12 @@ const screen = useComposeScreen(props.template, props.project);
         :video-sources="screen.videoSources.value"
       />
     </div>
-    <div class="lg:sticky lg:top-4">
+    <!-- Sticky with the preview: Prev / Next stay at hand while the settings scroll. -->
+    <div class="grid gap-2 lg:sticky lg:top-4">
+      <ProjectNeighborsNav
+        v-if="screen.project?.neighbors.value"
+        :neighbors="screen.project.neighbors.value"
+      />
       <PreviewPanel
         v-model:quality="screen.quality.value"
         v-model:scale="screen.scale.value"
