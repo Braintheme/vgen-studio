@@ -9,6 +9,8 @@ import { BeforeAfterCarousel } from './before-after-carousel/BeforeAfterCarousel
 import { beforeAfterCarouselTemplate } from './before-after-carousel/manifest.js';
 import { BeforeAfter } from './before-after/BeforeAfter.js';
 import { PaletteGrade } from './palette-grade/PaletteGrade.js';
+import { photoPairCrossTemplate } from './photo-pair-cross/manifest.js';
+import { PhotoPairCross } from './photo-pair-cross/PhotoPairCross.js';
 import { paletteGradeTemplate } from './palette-grade/manifest.js';
 import { beforeAfterTemplate } from './before-after/manifest.js';
 import { presetFlipTemplate } from './preset-flip/manifest.js';
@@ -40,6 +42,7 @@ export const REMOTION_TEMPLATES: readonly RemotionTemplateEntry[] = [
   entry(paletteGradeTemplate, PaletteGrade),
   entry(presetFlipTemplate, PresetFlip),
   entry(beforeAfterCarouselTemplate, BeforeAfterCarousel),
+  entry(photoPairCrossTemplate, PhotoPairCross),
 ];
 
 export const findRemotionTemplate = (templateId: string): RemotionTemplateEntry | undefined =>
