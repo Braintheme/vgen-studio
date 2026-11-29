@@ -40,7 +40,8 @@ export const slideshowTemplate = defineTemplate({
   ui: { groups: [{ id: 'look', label: 'Look', fields: ['params.reveal', 'params.pace'] }] },
   posterFrame: (props) => Math.round(props.durationSec * props.fps * 0.6),
   // Optional:
-  // formats: ['9:16', '1:1'],                 all five by default (9:16, 16:9, 1:1, 4:5, 3:4)
+  // formats: ['9:16', '1:1'],                 DEFAULT_TEMPLATE_FORMATS by default (9:16, 16:9, 1:1, 4:5, 3:4);
+  //                                           4:3 is opt-in: [...DEFAULT_TEMPLATE_FORMATS, '4:3']
   // output: 'stills',                         images instead of a video (see "Image templates")
   // checkMedia: (media) => [...warnings],     non-blocking warnings shown in the admin and API
   // prepareAssets: async (ctx) => {...},      pixel work on prepared photos (never reframing)
@@ -67,6 +68,15 @@ defaults, extra)` from `core/typography/typography-field.ts` builds one for typo
   turns a segmented control into icon tiles (generic ids such as `layout-rows`, `layout-columns`, `align-top` / `align-middle` /
   `align-bottom`, mapped in
   `apps/admin/src/components/schema-form/option-icons.ts`; add new ids there).
+- Easing choices: `easingField(title, defaultId, hint?)` from `core/easing/presets.ts`, read
+  with `easingOf(id)`. Options show as tiles with their
+  curve: an `optionIcons` id `curve:x1,y1,x2,y2` is drawn by the admin (`CurveIcon`); more than
+  four tiles go into a grid that fits its width (a form or a popover).
+- Zooming far into photos: `resolution: { oversample, maxSide }` on an image slot prepares its
+  photos larger than the frame needs (default 1.25× the cover size, 4096 px); costs memory and
+  render time (see `photo-nest-zoomable`).
+- `hint` in a field's `.meta()` adds an ⓘ next to its label: a sentence on what the setting does
+  (hover or tap). Use it for anything a label cannot say.
 - Field metadata drives the admin form: `title`, `widget` (`select`, `segmented`, `slider`,
   `switch`, `color`, `font`, `text`, `textarea`, or a custom id), `optionLabels`, `unit`, `step`.
 - `scope: 'content'` marks per-video data (it is never saved in presets). Everything else is style.
@@ -147,7 +157,7 @@ list)` and `checkPhotoSetMedia(anchor, list)` for a before photo plus a list of 
   `{ id: 'photos', label: 'Photo adjustments', fields: ['params.adjust'] }` group, and
   `useAdjustedPhoto(src, props.params.adjust.before)` / `.after` where the photos are read
   (`beforeAdjustmentsField()` when the "after" photos are finished edits);
-- `MusicLayer`, `useLayout()` (the five formats and safe zones), `useFonts()`, `motion.ts`
+- `MusicLayer`, `useLayout()` (the formats and safe zones), `useFonts()`, `motion.ts`
   (easing, `cubicBezier`, keyframes);
 - `placement.ts` for anything that moves.
 

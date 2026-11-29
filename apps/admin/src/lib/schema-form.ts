@@ -15,6 +15,8 @@ interface FieldBase {
   /** Dot path into the form values, e.g. `texts.title` or `style.colors.accent`. */
   readonly path: string;
   readonly label: string;
+  /** The schema's `hint`: what the setting does (shown behind an ⓘ), when it has one. */
+  readonly hint?: string;
 }
 
 type ChoiceField<K extends string> = FieldBase & {
@@ -249,7 +251,22 @@ const describeLeaf = (node: Node, path: string, label: string): FieldSpec | null
 const inPopover = (field: FieldSpec): boolean =>
   field.kind !== 'custom' && field.kind !== 'columns' && field.kind !== 'popover';
 
+/** Adds the node's `hint` to the field(s) built from it (not to an object's children). */
+const withHint = (node: Node, fields: FieldSpec[]): FieldSpec[] => {
+  const hint = str(node, 'hint');
+  return hint === null ? fields : fields.map((field) => ({ ...field, hint }));
+};
+
 const expand = (node: Node, path: string, hidden: ReadonlySet<string>): FieldSpec[] => {
+  const fields = expandNode(node, path, hidden);
+  const children = properties(node);
+  // A plain object is flattened into its children: they carry their own hints.
+  const flattened =
+    str(node, 'type') === 'object' && Object.keys(children).length > 0 && str(node, 'widget') === null;
+  return flattened && !isTextField(node) ? fields : withHint(node, fields);
+};
+
+const expandNode = (node: Node, path: string, hidden: ReadonlySet<string>): FieldSpec[] => {
   if (hidden.has(path)) return [];
   const label = str(node, 'title') ?? humanize(path.split('.').at(-1) ?? path);
   if (isTextField(node)) {

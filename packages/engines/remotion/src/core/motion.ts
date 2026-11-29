@@ -77,3 +77,16 @@ export const keyframes = (
   }
   return last.value;
 };
+
+/**
+ * Stop-motion timing: progress through a move of `durationFrames` that changes pose only every
+ * `stepFrames` frames ("on threes" at 30 fps = 10 poses per second). The first pose shows at the
+ * move's first frame and the last one is exactly 1, so the move lands on time.
+ */
+export const steppedProgress = (localFrame: number, durationFrames: number, stepFrames: number): number => {
+  if (localFrame < 0) return 0;
+  if (durationFrames <= 0) return 1;
+  if (stepFrames <= 1) return clamp01(localFrame / durationFrames);
+  const poses = Math.max(1, Math.round(durationFrames / stepFrames));
+  return Math.min(poses, Math.floor(localFrame / stepFrames) + 1) / poses;
+};

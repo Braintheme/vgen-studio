@@ -81,13 +81,32 @@ export type WaveformPeaksDto = z.infer<typeof WaveformPeaksDtoSchema>;
 export const LIBRARY_MEDIA_KINDS = ['image', 'video'] as const;
 export const MEDIA_LIBRARY_SORTS = ['newest', 'oldest', 'largest'] as const;
 
+/** A file's shape as shown (EXIF orientation / video rotation applied). */
+export const MEDIA_ORIENTATIONS = ['horizontal', 'vertical', 'square'] as const;
+export type MediaOrientation = (typeof MEDIA_ORIENTATIONS)[number];
+
+/** A calendar month, `2026-11` (UTC, by upload time). */
+const MonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
 export const MediaLibraryQuerySchema = PageQuerySchema.extend({
   kind: z.enum(LIBRARY_MEDIA_KINDS).optional(),
   sort: z.enum(MEDIA_LIBRARY_SORTS).default('newest'),
   /** Only the files of this media group. */
   groupId: z.uuid().optional(),
+  /** Part of the file name (case ignored). */
+  search: z.string().trim().max(200).optional(),
+  /** Only the files uploaded in this month. */
+  month: MonthSchema.optional(),
+  orientation: z.enum(MEDIA_ORIENTATIONS).optional(),
 });
 export type MediaLibraryQuery = z.infer<typeof MediaLibraryQuerySchema>;
+
+export const MediaMonthsQuerySchema = z.object({ kind: z.enum(LIBRARY_MEDIA_KINDS).optional() });
+export type MediaMonthsQuery = z.infer<typeof MediaMonthsQuerySchema>;
+
+/** The months that have uploads (newest first), for the library's date filter. */
+export const MediaMonthsSchema = z.array(z.object({ month: MonthSchema, count: z.number().int().min(0) }));
+export type MediaMonths = z.infer<typeof MediaMonthsSchema>;
 
 export const MediaLibraryItemDtoSchema = MediaAssetDtoSchema.extend({
   /** Renders whose settings use this file (they keep their video; re-rendering them needs it). */

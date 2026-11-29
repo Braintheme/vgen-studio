@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Images, X } from '@lucide/vue';
+import { X } from '@lucide/vue';
 import { computed } from 'vue';
 import FileDropzone from '@/components/common/FileDropzone.vue';
 import { Button } from '@/components/ui/button';
@@ -43,9 +43,11 @@ const uploading = computed(() => props.mediaSlot.uploadProgress !== null);
         :hint="
           mediaSlot.paired
             ? `Drop ${mediaSlot.label.toLowerCase()} here, or both photos at once`
-            : `Drop ${mediaSlot.label.toLowerCase()} here or click to browse`
+            : `Drop ${mediaSlot.label.toLowerCase()} here or click to choose`
         "
+        :browse-on-click="false"
         @files="emit('upload', $event)"
+        @activate="emit('browse')"
       >
         <img
           v-if="preview?.previewUrl"
@@ -75,16 +77,6 @@ const uploading = computed(() => props.mediaSlot.uploadProgress !== null);
       </div>
     </div>
     <div class="flex min-w-0 items-center justify-between gap-3">
-      <Button
-        v-if="mediaSlot.kind === 'image' || mediaSlot.kind === 'video'"
-        variant="link"
-        size="sm"
-        class="h-auto shrink-0 p-0 text-xs"
-        :disabled="uploading"
-        @click="emit('browse')"
-      >
-        <Images class="size-3.5" /> From library
-      </Button>
       <!-- The chosen file, to tell similar shots (and before / after) apart at a glance. -->
       <span
         v-if="preview"

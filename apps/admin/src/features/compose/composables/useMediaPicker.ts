@@ -1,27 +1,31 @@
-import type { MediaLibraryItemDto, TemplateDefinition } from '@vgen/shared';
-import { computed, ref, type ComputedRef, type Ref } from 'vue';
+import type { MediaAssetDto, TemplateDefinition } from '@vgen/shared';
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { useDraftMediaUsage } from '@/composables/useDraftMediaUsage';
-import { toMediaTiles, uniqueById } from '@/lib/media-library';
+import { useNotify } from '@/composables/useNotify';
+import { toMediaTiles } from '@/lib/media-library';
 import { orderByName, pairOf } from '@/lib/media-pairs';
+import { rangeSelect } from '@/lib/range-select';
 import type { MediaTileView } from '@/lib/ui-types';
-import { useMediaLibraryInfiniteQuery } from '@/queries/media';
+import { useUploadMediaMutation } from '@/queries/media';
 import { useMediaGroupsQuery } from '@/queries/media-groups';
 import type { DraftMedia } from '@/stores/compose-draft';
-import type { MediaPickerGroup, MediaPickerSlot } from '@/features/compose/types';
-
-/** Files per "Load more" (smaller than the media page: it is a dialog). */
-const PICKER_PAGE_SIZE = 24;
+import type { MediaPickerGroup, MediaPickerSlot, PickerTab } from '@/features/compose/types';
+import { useLibraryBrowser, type LibraryBrowserState } from './useLibraryBrowser';
 
 export interface MediaPickerState {
   readonly open: Ref<boolean>;
   readonly slot: Ref<MediaPickerSlot | null>;
-  /** Tiles of every page loaded so far. */
+  /** "Media library" (the default) or "Upload files". */
+  readonly tab: Ref<PickerTab>;
+  /** Filters, pages and "Load more" of the library tab. */
+  readonly browser: LibraryBrowserState;
+  /** Tiles on screen (with the selection). */
   readonly tiles: ComputedRef<readonly MediaTileView[]>;
-  readonly total: ComputedRef<number>;
-  readonly hasMore: ComputedRef<boolean>;
-  readonly isLoading: ComputedRef<boolean>;
-  readonly isLoadingMore: ComputedRef<boolean>;
   readonly selectedCount: ComputedRef<number>;
+  /** Upload progress (0..1) while files from the computer go into the library, else `null`. */
+  readonly uploadProgress: Readonly<Ref<number | null>>;
+  /** Uploads files into the library, then shows the library with them selected. */
+  readonly upload: (files: File[]) => void;
   /** Groups for a list slot (empty for single and paired slots). */
   readonly groups: ComputedRef<readonly MediaPickerGroup[]>;
   /** Selects a group's files (of the slot's kind, as many as fit), in the group's order. */
@@ -31,16 +35,17 @@ export interface MediaPickerState {
   /** Whether the slot can take files from the library (photos and videos only). */
   readonly canBrowse: (slotKey: string) => boolean;
   readonly openFor: (slotKey: string) => void;
-  readonly toggle: (id: string) => void;
-  readonly loadMore: () => void;
+  /** `range` (Shift): selects from the last clicked file to this one, as many as fit. */
+  readonly toggle: (id: string, range?: boolean) => void;
   readonly confirm: () => void;
 }
 
 const isLibraryKind = (kind: string): kind is 'image' | 'video' => kind === 'image' || kind === 'video';
 
 /**
- * "From library" for a media slot: pick already uploaded photos / videos instead of uploading
- * again, page after page ("Load more"). A before / after slot takes two files: both slots fill.
+ * The media dialog of a slot, as in WordPress: the library first (filters, pages, "Load more"),
+ * an "Upload files" tab next to it (uploads land in the library, selected). A before / after
+ * slot takes two files: both slots fill.
  */
 export const useMediaPicker = (
   template: TemplateDefinition,
@@ -49,15 +54,32 @@ export const useMediaPicker = (
 ): MediaPickerState => {
   const open = ref(false);
   const slot = ref<MediaPickerSlot | null>(null);
+  const tab = ref<PickerTab>('library');
   const selected = ref<readonly string[]>([]);
   const draftUsage = useDraftMediaUsage();
-  const query = useMediaLibraryInfiniteQuery(
-    () => ({ pageSize: PICKER_PAGE_SIZE, sort: 'newest' as const, kind: slot.value?.kind ?? 'image' }),
-    open,
-  );
-  const items = computed<MediaLibraryItemDto[]>(() =>
-    uniqueById(query.data.value?.pages.flatMap((page) => page.items) ?? []),
-  );
+  const notify = useNotify();
+  const browser = useLibraryBrowser(() => slot.value?.kind ?? 'image', open);
+  /** The last file clicked without Shift: where a Shift-click range starts. */
+  let anchor: string | null = null;
+  const otherKind = (kind: string): boolean => kind !== slot.value?.kind;
+  const KIND_NOUNS = { image: 'photos', video: 'videos' } as const;
+  // Names of every file seen while the dialog is open (selected files may be on other pages).
+  const names = new Map<string, string>();
+  watch(browser.items, (items) => {
+    items.forEach((item) => names.set(item.id, item.originalName));
+  });
+  const uploadMutation = useUploadMediaMutation();
+  const uploadProgress = ref<number | null>(null);
+  /** Adds ids to the selection, as many as the slot takes (one slot: the last one wins). */
+  const select = (ids: readonly string[]): void => {
+    const room = slot.value?.room ?? 0;
+    if (room === 1) {
+      selected.value = ids.slice(-1);
+      return;
+    }
+    const merged = [...selected.value, ...ids.filter((id) => !selected.value.includes(id))];
+    selected.value = merged.slice(0, room);
+  };
   // A list slot (e.g. settings screenshots) can take a whole group at once.
   const listSlot = computed(() => slot.value !== null && !slot.value.paired && slot.value.room > 1);
   const groupsQuery = useMediaGroupsQuery(() => open.value && listSlot.value);
@@ -71,14 +93,46 @@ export const useMediaPicker = (
   return {
     open,
     slot,
-    tiles: computed(() =>
-      open.value ? toMediaTiles(items.value, draftUsage.value, new Set(selected.value)) : [],
-    ),
-    total: computed(() => query.data.value?.pages.at(-1)?.total ?? 0),
-    hasMore: computed(() => query.hasNextPage.value),
-    isLoading: computed(() => query.isLoading.value),
-    isLoadingMore: computed(() => query.isFetchingNextPage.value),
+    tab,
+    browser,
+    tiles: computed(() => {
+      if (!open.value) return [];
+      const reason = `This slot takes ${slot.value ? KIND_NOUNS[slot.value.kind] : 'other files'}`;
+      return toMediaTiles(browser.items.value, draftUsage.value, new Set(selected.value)).map((tile) =>
+        otherKind(tile.kind) ? { ...tile, disabledReason: reason } : tile,
+      );
+    }),
     selectedCount: computed(() => selected.value.length),
+    uploadProgress,
+    upload: (files) => {
+      const kind = slot.value?.kind;
+      if (files.length === 0 || uploadProgress.value !== null) return;
+      uploadProgress.value = 0;
+      uploadMutation.mutate(
+        {
+          files,
+          onProgress: (fraction) => {
+            uploadProgress.value = fraction;
+          },
+        },
+        {
+          onSuccess: (assets: MediaAssetDto[]) => {
+            const fitting = assets.filter((asset) => asset.kind === kind);
+            fitting.forEach((asset) => names.set(asset.id, asset.originalName));
+            // The new files are the newest: the first page, with no filter hiding them.
+            browser.reset();
+            select(fitting.map((asset) => asset.id));
+            tab.value = 'library';
+          },
+          onError: (error) => {
+            notify.error('Upload failed', error);
+          },
+          onSettled: () => {
+            uploadProgress.value = null;
+          },
+        },
+      );
+    },
     groups: computed(() =>
       listSlot.value
         ? (groupsQuery.data.value ?? [])
@@ -123,10 +177,30 @@ export const useMediaPicker = (
       };
       selected.value = [];
       groupNote.value = null;
+      tab.value = 'library';
+      anchor = null;
+      browser.reset();
       open.value = true;
     },
-    toggle: (id) => {
+    toggle: (id, range = false) => {
       const room = slot.value?.room ?? 0;
+      const items = browser.items.value;
+      const ranged =
+        range && room > 1
+          ? rangeSelect({
+              order: items.map((item) => item.id),
+              selected: selected.value,
+              anchor,
+              target: id,
+              room,
+              disabled: new Set(items.filter((item) => otherKind(item.kind)).map((item) => item.id)),
+            })
+          : null;
+      if (ranged) {
+        selected.value = ranged;
+        return;
+      }
+      anchor = id;
       if (selected.value.includes(id)) {
         selected.value = selected.value.filter((selectedId) => selectedId !== id);
       } else if (room === 1) {
@@ -135,14 +209,11 @@ export const useMediaPicker = (
         selected.value = [...selected.value, id];
       }
     },
-    loadMore: () => {
-      if (query.hasNextPage.value && !query.isFetchingNextPage.value) void query.fetchNextPage();
-    },
     confirm: () => {
       const target = slot.value;
       if (target && selected.value.length > 0) {
         // A pair goes in by file name (the original before its edit); a list in picking order.
-        const nameOf = (id: string): string => items.value.find((item) => item.id === id)?.originalName ?? '';
+        const nameOf = (id: string): string => names.get(id) ?? '';
         pick(target.key, target.paired ? orderByName(selected.value, nameOf) : selected.value);
       }
       open.value = false;

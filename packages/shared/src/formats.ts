@@ -7,13 +7,20 @@ export const FORMATS = {
   '1:1': { width: 1080, height: 1080 },
   '4:5': { width: 1080, height: 1350 },
   '3:4': { width: 1080, height: 1440 },
+  '4:3': { width: 1440, height: 1080 },
 } as const;
 
-export const FORMAT_IDS = ['9:16', '16:9', '1:1', '4:5', '3:4'] as const;
+export const FORMAT_IDS = ['9:16', '16:9', '1:1', '4:5', '3:4', '4:3'] as const;
 export const FormatSchema = z.enum(FORMAT_IDS);
 export type Format = z.infer<typeof FormatSchema>;
 
 export const DEFAULT_FORMAT: Format = '9:16';
+
+/**
+ * Formats a template offers when it does not list its own. Formats added later (4:3) are opt-in,
+ * so existing templates keep exactly these options.
+ */
+export const DEFAULT_TEMPLATE_FORMATS: readonly Format[] = ['9:16', '16:9', '1:1', '4:5', '3:4'];
 
 export const FPS_VALUES = [30, 60] as const;
 export const FpsSchema = z.union([z.literal(30), z.literal(60)]);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldHint from '@/components/schema-form/FieldHint.vue';
 import ResettableSlider from '@/components/common/ResettableSlider.vue';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import type { FieldOf } from '@/components/schema-form/types';
@@ -16,7 +17,11 @@ const display = (value: unknown): string =>
   <FormField v-slot="{ value, handleChange }" :name="field.path">
     <FormItem>
       <div class="flex items-center justify-between">
-        <FormLabel>{{ field.label }}</FormLabel>
+        <div v-if="field.hint" class="flex items-center gap-1.5">
+          <FormLabel>{{ field.label }}</FormLabel>
+          <FieldHint :hint="field.hint" />
+        </div>
+        <FormLabel v-else>{{ field.label }}</FormLabel>
         <span class="text-xs tabular-nums text-muted-foreground">{{ display(value) }}</span>
       </div>
       <FormControl>

@@ -40,4 +40,6 @@ export interface MediaTileView {
   /** Templates whose current draft holds the file. */
   readonly draftTemplates: readonly string[];
   readonly selected: boolean;
+  /** Shown but not selectable (e.g. a video in a photo slot's dialog). */
+  readonly disabledReason?: string;
 }

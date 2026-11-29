@@ -33,7 +33,7 @@ export interface ComposeScreenReady {
   /** Folded form sections, remembered per template. */
   readonly collapsedSections: WritableComputedRef<readonly string[]>;
   readonly media: Omit<MediaSlotsState, 'validate' | 'assets'>;
-  /** "From library" for photo / video slots. */
+  /** The media dialog of photo / video slots (library, upload). */
   readonly picker: MediaPickerState;
   readonly presets: ComposePresetsState;
   readonly music: Omit<ComposeMusicState, 'previewAudio'>;

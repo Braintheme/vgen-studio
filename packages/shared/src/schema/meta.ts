@@ -44,6 +44,8 @@ declare module 'zod' {
      * `align-middle`, `align-bottom`.
      */
     optionIcons?: Record<string, string>;
+    /** What a setting does, in a sentence or two: the admin shows an ⓘ next to the label. */
+    hint?: string;
     /** Step for numeric widgets. */
     step?: number;
     /** Unit suffix shown next to numeric widgets (e.g. `s`, `%`). */

@@ -8,6 +8,8 @@ import type {
   MediaCleanupResponse,
   MediaFileVariant,
   MediaInfo,
+  MediaMonths,
+  MediaMonthsQuery,
   MediaLibraryPage,
   MediaLibraryQuery,
 } from '@vgen/shared';
@@ -165,6 +167,11 @@ export class MediaService {
       throw error;
     }
     await this.removeFiles(asset);
+  }
+
+  /** The months that have uploads, for the library's date filter. */
+  libraryMonths(query: MediaMonthsQuery): Promise<MediaMonths> {
+    return this.repository.libraryMonths(query);
   }
 
   /** The library page: uploaded photos and videos, with how many renders, projects and groups use each. */

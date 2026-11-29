@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { FontIdSchema } from '../fonts.js';
-import { DEFAULT_FORMAT, FormatSchema, FpsSchema } from '../formats.js';
+import {
+  DEFAULT_FORMAT,
+  DEFAULT_TEMPLATE_FORMATS,
+  type Format,
+  FormatSchema,
+  FpsSchema,
+} from '../formats.js';
 import type { FieldScope } from './meta.js';
 import './meta.js';
 
@@ -205,20 +211,33 @@ export interface DurationSpec {
 
 export const SEED_MAX = 2_147_483_647;
 
-/** Base (template-independent) part of every template's props. */
-export const baseShape = (duration: DurationSpec) => ({
-  format: FormatSchema.default(DEFAULT_FORMAT).meta({
+const FORMAT_LABELS: Readonly<Record<Format, string>> = {
+  '9:16': 'Vertical 9:16 · 1080×1920',
+  '16:9': 'Landscape 16:9 · 1920×1080',
+  '1:1': 'Square 1:1 · 1080×1080',
+  '4:5': 'Portrait 4:5 · 1080×1350',
+  '3:4': 'Portrait 3:4 · 1080×1440',
+  '4:3': 'Landscape 4:3 · 1440×1080',
+};
+
+/** The format field of a template: only the formats it offers (the first one if 9:16 is not). */
+const formatField = (formats: readonly Format[]) => {
+  const defaultFormat = formats.includes(DEFAULT_FORMAT) ? DEFAULT_FORMAT : formats[0];
+  // `extract` keeps the enum's type; the runtime options are the template's own.
+  const schema = FormatSchema.extract(
+    formats as unknown as [Format, ...Format[]],
+  ) as unknown as typeof FormatSchema;
+  return schema.default(defaultFormat ?? DEFAULT_FORMAT).meta({
     title: 'Format',
     scope: 'style',
     widget: 'select',
-    optionLabels: {
-      '9:16': 'Vertical 9:16 · 1080×1920',
-      '16:9': 'Landscape 16:9 · 1920×1080',
-      '1:1': 'Square 1:1 · 1080×1080',
-      '4:5': 'Portrait 4:5 · 1080×1350',
-      '3:4': 'Portrait 3:4 · 1080×1440',
-    },
-  }),
+    optionLabels: Object.fromEntries(formats.map((format) => [format, FORMAT_LABELS[format]])),
+  });
+};
+
+/** Base (template-independent) part of every template's props. */
+export const baseShape = (duration: DurationSpec, formats: readonly Format[] = DEFAULT_TEMPLATE_FORMATS) => ({
+  format: formatField(formats),
   durationSec: z
     .number()
     .min(duration.min)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldHint from '@/components/schema-form/FieldHint.vue';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { FieldOf } from '@/components/schema-form/types';
@@ -15,7 +16,11 @@ const toValue = (raw: unknown): string | number | undefined =>
 <template>
   <FormField v-slot="{ value, handleChange }" :name="field.path">
     <FormItem>
-      <FormLabel>{{ field.label }}</FormLabel>
+      <div v-if="field.hint" class="flex items-center gap-1.5">
+        <FormLabel>{{ field.label }}</FormLabel>
+        <FieldHint :hint="field.hint" />
+      </div>
+      <FormLabel v-else>{{ field.label }}</FormLabel>
       <Select :model-value="String(value)" @update:model-value="(raw) => handleChange(toValue(raw))">
         <FormControl>
           <SelectTrigger class="w-full">

@@ -1,6 +1,7 @@
 import type {
   CreatePreviewRequest,
   MediaLibraryQuery,
+  MediaMonthsQuery,
   ProjectDaysQuery,
   ProjectListQuery,
   ProjectSelectableQuery,
@@ -49,8 +50,10 @@ export const queryKeys = {
     libraryAll: ['media', 'library'] as const,
     library: (query: MediaLibraryQuery) => [...queryKeys.media.libraryAll, query] as const,
     /** Pages loaded one after another (the picker's "Load more"); under `libraryAll`. */
-    libraryInfinite: (query: MediaLibraryInfiniteQuery) =>
-      [...queryKeys.media.libraryAll, 'infinite', query] as const,
+    libraryInfinite: (query: MediaLibraryInfiniteQuery, startPage = 1) =>
+      [...queryKeys.media.libraryAll, 'infinite', query, startPage] as const,
+    /** Upload months for the date filter; under `libraryAll`, so uploads refresh it. */
+    months: (query: MediaMonthsQuery) => [...queryKeys.media.libraryAll, 'months', query] as const,
     peaks: (peaksUrl: string) => [...queryKeys.media.all, 'peaks', peaksUrl] as const,
     groups: ['media', 'groups'] as const,
   },

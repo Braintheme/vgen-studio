@@ -82,7 +82,7 @@ export interface VideoRangeSource {
   readonly filmstrip: FilmstripDto | null;
 }
 
-/** A media group offered by "From library" for a list slot. */
+/** A media group offered by the media dialog for a list slot. */
 export interface MediaPickerGroup {
   readonly id: string;
   readonly name: string;
@@ -101,3 +101,17 @@ export interface MediaPickerSlot {
   /** Two picked files fill the pair (before / after) by file name. */
   readonly paired: boolean;
 }
+
+/** How the picker shows the library: numbered pages, or one list that grows as it scrolls. */
+export type LibraryPaging = 'pages' | 'scroll';
+
+/** The picker's two tabs, as in WordPress: the library first, uploading next to it. */
+export type PickerTab = 'library' | 'upload';
+
+export interface PickerOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** The media dialog's type filter: the slot's kind by default, or every file. */
+export type PickerKindFilter = 'image' | 'video' | 'all';

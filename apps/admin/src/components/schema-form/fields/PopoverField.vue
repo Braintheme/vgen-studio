@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldHint from '@/components/schema-form/FieldHint.vue';
 import { SlidersHorizontal } from '@lucide/vue';
 import { useFormValues } from 'vee-validate';
 import { computed } from 'vue';
@@ -25,7 +26,11 @@ const summary = computed(() => summarizeFields(props.field.fields, values.value)
 <template>
   <div class="flex items-center justify-between gap-3">
     <!-- A plain label: FormLabel only works inside a FormField. -->
-    <span class="text-sm font-medium">{{ field.label }}</span>
+    <span v-if="field.hint" class="flex items-center gap-1.5">
+      <span class="text-sm font-medium">{{ field.label }}</span>
+      <FieldHint :hint="field.hint" />
+    </span>
+    <span v-else class="text-sm font-medium">{{ field.label }}</span>
     <Popover>
       <PopoverTrigger as-child>
         <Button

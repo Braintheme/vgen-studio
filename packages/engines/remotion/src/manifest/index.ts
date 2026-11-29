@@ -4,6 +4,7 @@ import { beforeAfterCardTemplate } from '../templates/before-after-card/manifest
 import { beforeAfterCarouselTemplate } from '../templates/before-after-carousel/manifest.js';
 import { beforeAfterTemplate } from '../templates/before-after/manifest.js';
 import { paletteGradeTemplate } from '../templates/palette-grade/manifest.js';
+import { photoNestZoomableTemplate } from '../templates/photo-nest-zoomable/manifest.js';
 import { photoPairCrossTemplate } from '../templates/photo-pair-cross/manifest.js';
 import { presetFlipTemplate } from '../templates/preset-flip/manifest.js';
 import { presetReelTemplate } from '../templates/preset-reel/manifest.js';
@@ -33,6 +34,7 @@ export const remotionEngineManifest: EngineManifest = {
     presetFlipTemplate,
     beforeAfterCarouselTemplate,
     photoPairCrossTemplate,
+    photoNestZoomableTemplate,
   ],
 };
 
@@ -50,3 +52,5 @@ export { beforeAfterCarouselTemplate } from '../templates/before-after-carousel/
 export type { BeforeAfterCarouselProps } from '../templates/before-after-carousel/manifest.js';
 export { photoPairCrossTemplate } from '../templates/photo-pair-cross/manifest.js';
 export type { PhotoPairCrossProps } from '../templates/photo-pair-cross/manifest.js';
+export { photoNestZoomableTemplate } from '../templates/photo-nest-zoomable/manifest.js';
+export type { PhotoNestZoomableProps } from '../templates/photo-nest-zoomable/manifest.js';

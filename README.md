@@ -79,7 +79,7 @@ of the six were rebuilt from reference videos, with the timing and easing measur
   </tr>
 </table>
 
-Every template renders in five formats (9:16, 16:9, 1:1, 4:5, 3:4). The building blocks they share
+Every template renders in five formats (9:16, 16:9, 1:1, 4:5, 3:4), some also in 4:3. The building blocks they share
 live in one library: 7 reveal effects, scene transitions, animated backgrounds, palette
 extraction, particle bursts, kinetic typography, photo adjustments and clip colour grading.
 
