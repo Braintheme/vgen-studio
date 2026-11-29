@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldHint from '@/components/schema-form/FieldHint.vue';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -14,7 +15,11 @@ defineProps<{
   <div class="grid gap-2">
     <FormField v-slot="{ value: enabled, handleChange: setEnabled }" :name="`${field.path}.enabled`">
       <FormItem class="flex items-center justify-between gap-4">
-        <FormLabel>{{ field.label }}</FormLabel>
+        <div v-if="field.hint" class="flex items-center gap-1.5">
+          <FormLabel>{{ field.label }}</FormLabel>
+          <FieldHint :hint="field.hint" />
+        </div>
+        <FormLabel v-else>{{ field.label }}</FormLabel>
         <FormControl>
           <Switch
             :model-value="enabled === true"

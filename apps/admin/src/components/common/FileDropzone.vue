@@ -10,12 +10,15 @@ const props = withDefaults(
     multiple?: boolean;
     disabled?: boolean;
     hint?: string;
+    /** `false`: a click emits `activate` (e.g. to open the media library) instead of the file dialog. */
+    browseOnClick?: boolean;
   }>(),
-  { multiple: false, disabled: false, hint: 'Drop a file here or click to browse' },
+  { multiple: false, disabled: false, hint: 'Drop a file here or click to browse', browseOnClick: true },
 );
 
 const emit = defineEmits<{
   files: [files: File[]];
+  activate: [];
 }>();
 
 defineSlots<{
@@ -50,7 +53,9 @@ const onChange = (event: Event): void => {
 };
 
 const browse = (): void => {
-  if (!props.disabled) input.value?.click();
+  if (props.disabled) return;
+  if (props.browseOnClick) input.value?.click();
+  else emit('activate');
 };
 </script>
 

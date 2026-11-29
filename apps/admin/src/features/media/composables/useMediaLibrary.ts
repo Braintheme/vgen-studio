@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vu
 import { useDraftMediaUsage } from '@/composables/useDraftMediaUsage';
 import { formatBytes } from '@/lib/format';
 import { summarizeSelection, toMediaTiles, type SelectionSummary } from '@/lib/media-library';
+import { rangeSelect } from '@/lib/range-select';
 import type { MediaTileView } from '@/lib/ui-types';
 import type { ApiRequestError } from '@/queries/errors';
 import { useMediaLibraryQuery } from '@/queries/media';
@@ -29,7 +30,8 @@ export interface MediaLibraryState {
   readonly draftUsage: ComputedRef<ReadonlyMap<string, readonly string[]>>;
   readonly selectedIds: ComputedRef<readonly string[]>;
   readonly selection: ComputedRef<SelectionSummary>;
-  readonly toggle: (id: string) => void;
+  /** `range` (Shift): selects from the last clicked file to this one. */
+  readonly toggle: (id: string, range?: boolean) => void;
   readonly selectPage: () => void;
   readonly clearSelection: () => void;
   /** Selects these files (e.g. just uploaded), replacing the selection. */
@@ -66,11 +68,30 @@ export const useMediaLibrary = (): MediaLibraryState => {
   const selected = shallowRef<ReadonlyMap<string, MediaLibraryItemDto>>(new Map());
   const items = computed(() => query.data.value?.items ?? []);
 
-  const toggle = (id: string): void => {
+  /** The last file clicked without Shift: where a Shift-click range starts. */
+  let anchor: string | null = null;
+  const toggle = (id: string, range = false): void => {
     const next = new Map(selected.value);
-    const item = items.value.find((candidate) => candidate.id === id);
-    if (next.has(id)) next.delete(id);
-    else if (item) next.set(id, item);
+    const ranged = range
+      ? rangeSelect({
+          order: items.value.map((item) => item.id),
+          selected: [...next.keys()],
+          anchor,
+          target: id,
+          room: Number.POSITIVE_INFINITY,
+        })
+      : null;
+    if (ranged) {
+      ranged.forEach((rangeId) => {
+        const item = items.value.find((candidate) => candidate.id === rangeId);
+        if (item && !next.has(rangeId)) next.set(rangeId, item);
+      });
+    } else {
+      const item = items.value.find((candidate) => candidate.id === id);
+      if (next.has(id)) next.delete(id);
+      else if (item) next.set(id, item);
+      anchor = id;
+    }
     selected.value = next;
   };
 

@@ -3,13 +3,16 @@ import { Check, FileImage, Film } from '@lucide/vue';
 import { Badge } from '@/components/ui/badge';
 import type { MediaTileView } from '@/lib/ui-types';
 
-/** One file of the media library: preview, size, age, what uses it; click toggles selection. */
+/**
+ * One file of the media library: preview, size, age, what uses it. A click toggles the
+ * selection; with Shift it selects the range from the last clicked file (`range`).
+ */
 defineProps<{
   tile: MediaTileView;
 }>();
 
 const emit = defineEmits<{
-  toggle: [id: string];
+  toggle: [id: string, range: boolean];
 }>();
 </script>
 
@@ -17,9 +20,15 @@ const emit = defineEmits<{
   <button
     type="button"
     class="group relative overflow-hidden rounded-lg border bg-card text-left transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    :class="tile.selected ? 'ring-2 ring-primary' : ''"
+    :class="[
+      tile.selected ? 'ring-2 ring-primary' : '',
+      tile.disabledReason ? 'cursor-not-allowed opacity-40' : '',
+    ]"
     :aria-pressed="tile.selected"
-    @click="emit('toggle', tile.id)"
+    :disabled="tile.disabledReason !== undefined"
+    :title="tile.disabledReason"
+    @mousedown="(event: MouseEvent) => event.shiftKey && event.preventDefault()"
+    @click="(event: MouseEvent) => emit('toggle', tile.id, event.shiftKey)"
   >
     <div class="relative aspect-square bg-muted">
       <img

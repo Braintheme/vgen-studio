@@ -1,5 +1,6 @@
-import { UPLOAD_MIME_TYPES } from '@vgen/shared';
+import { UPLOAD_MIME_TYPES, type MediaOrientation } from '@vgen/shared';
 import type { SectionLayout } from '@/lib/schema-form';
+import type { PickerKindFilter } from '@/features/compose/types';
 
 /** Sections shown before the template's own groups. */
 export const LEADING_SECTIONS: readonly SectionLayout[] = [
@@ -64,3 +65,17 @@ export const DRAFT_NOTICE_TITLE = 'Your draft was updated';
 
 /** Debounce before asking the worker for a new preview frame (engines without a player). */
 export const POSTER_PREVIEW_DEBOUNCE_MS = 800;
+
+/** The media dialog's shape filter (by the size as shown: EXIF orientation applied). */
+export const ORIENTATION_OPTIONS: readonly { readonly value: MediaOrientation; readonly label: string }[] = [
+  { value: 'horizontal', label: 'Horizontal' },
+  { value: 'vertical', label: 'Vertical' },
+  { value: 'square', label: 'Square' },
+];
+
+/** The media dialog's type filter. */
+export const KIND_FILTER_OPTIONS: readonly { readonly value: PickerKindFilter; readonly label: string }[] = [
+  { value: 'all', label: 'All types' },
+  { value: 'image', label: 'Photos' },
+  { value: 'video', label: 'Videos' },
+];

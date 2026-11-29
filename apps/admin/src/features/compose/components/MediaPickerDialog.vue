@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import type { MediaOrientation } from '@vgen/shared';
+import { ArrowUp } from '@lucide/vue';
+import { computed, useTemplateRef } from 'vue';
+import FileDropzone from '@/components/common/FileDropzone.vue';
 import MediaLibraryGrid from '@/components/common/MediaLibraryGrid.vue';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import {
   Dialog,
   DialogContent,
@@ -11,13 +13,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Progress } from '@/components/ui/progress';
 import type { MediaTileView } from '@/lib/ui-types';
-import type { MediaPickerGroup, MediaPickerSlot } from '@/features/compose/types';
+import { ACCEPT_BY_SLOT_KIND } from '@/features/compose/constants';
+import type {
+  LibraryPaging,
+  PickerKindFilter,
+  MediaPickerGroup,
+  MediaPickerSlot,
+  PickerOption,
+  PickerTab,
+} from '@/features/compose/types';
+import MediaPickerGroups from './MediaPickerGroups.vue';
+import MediaPickerPaging from './MediaPickerPaging.vue';
+import MediaPickerToolbar from './MediaPickerToolbar.vue';
 
-/** Choose already uploaded photos / videos for a media slot, loading more as needed. */
+/** A slot's media dialog, as in WordPress: the library first, "Upload files" next to it. */
 const props = defineProps<{
   target: MediaPickerSlot | null;
   tiles: readonly MediaTileView[];
+  months: readonly PickerOption[];
+  paging: LibraryPaging;
+  pageCount: number;
   total: number;
   hasMore: boolean;
   loading: boolean;
@@ -26,16 +43,29 @@ const props = defineProps<{
   /** Groups for a list slot (screenshots…): one click selects a whole group. */
   groups: readonly MediaPickerGroup[];
   groupNote: string | null;
+  uploadProgress: number | null;
 }>();
 
 const emit = defineEmits<{
-  toggle: [id: string];
+  toggle: [id: string, range: boolean];
   selectGroup: [groupId: string];
   loadMore: [];
+  toLatest: [];
+  upload: [files: File[]];
   confirm: [];
 }>();
 const open = defineModel<boolean>('open', { required: true });
+const tab = defineModel<PickerTab>('tab', { required: true });
+const page = defineModel<number>('page', { required: true });
+const kind = defineModel<PickerKindFilter>('kind', { required: true });
+const search = defineModel<string>('search', { required: true });
+const month = defineModel<string | null>('month', { required: true });
+const orientation = defineModel<MediaOrientation | null>('orientation', { required: true });
 
+const TABS: readonly { readonly id: PickerTab; readonly label: string }[] = [
+  { id: 'library', label: 'Media library' },
+  { id: 'upload', label: 'Upload files' },
+];
 const noun = computed(() => (props.target?.kind === 'video' ? 'video' : 'photo'));
 const hint = computed(() => {
   const target = props.target;
@@ -45,59 +75,98 @@ const hint = computed(() => {
     ? `Select up to ${String(target.room)} ${noun.value}s.`
     : `Select one ${noun.value}.`;
 });
+const countLabel = computed(() => `${String(props.tiles.length)} of ${String(props.total)} ${noun.value}s`);
+const scroller = useTemplateRef<HTMLElement>('scroller');
+const toLatest = (): void => {
+  scroller.value?.scrollTo({ top: 0 });
+  emit('toLatest');
+};
 </script>
 
 <template>
   <Dialog v-model:open="open">
     <!-- A column: the grid scrolls, the header and the footer stay in view. -->
-    <DialogContent class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
-      <DialogHeader class="border-b p-6 pr-12">
-        <DialogTitle>{{ target?.label ?? 'Media' }}: choose from the library</DialogTitle>
+    <DialogContent class="flex h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+      <DialogHeader class="gap-3 border-b px-6 pt-6 pr-12">
+        <DialogTitle>{{ target?.label ?? 'Media' }}</DialogTitle>
         <DialogDescription>{{ hint }}</DialogDescription>
+        <div class="-mb-px flex gap-4" role="tablist">
+          <button
+            v-for="entry in TABS"
+            :key="entry.id"
+            type="button"
+            role="tab"
+            :aria-selected="tab === entry.id"
+            class="border-b-2 pb-2 text-sm font-medium transition-colors outline-none focus-visible:text-foreground focus-visible:underline"
+            :class="
+              tab === entry.id
+                ? 'border-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            "
+            @click="tab = entry.id"
+          >
+            {{ entry.label }}
+          </button>
+        </div>
       </DialogHeader>
-      <div class="min-h-0 flex-1 overflow-y-auto p-6">
-        <div v-if="groups.length > 0" class="mb-5 grid gap-2">
-          <span class="text-sm font-medium">Groups</span>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="group in groups"
-              :key="group.id"
-              type="button"
-              class="flex items-center gap-2 rounded-md border p-1.5 pr-3 text-left text-sm hover:bg-accent"
-              @click="emit('selectGroup', group.id)"
-            >
-              <img
-                v-if="group.previewUrl"
-                :src="group.previewUrl"
-                alt=""
-                class="size-9 rounded object-cover"
-              />
-              <span class="font-medium">{{ group.name }}</span>
-              <span class="tabular-nums text-muted-foreground">{{ group.count }}</span>
-            </button>
-          </div>
-          <p v-if="groupNote" class="text-xs text-amber-600 dark:text-amber-400">{{ groupNote }}</p>
-          <span class="mt-2 text-sm font-medium">All files</span>
-        </div>
-        <MediaLibraryGrid
-          :tiles="tiles"
-          :loading="loading"
-          :empty-title="target?.kind === 'video' ? 'No videos uploaded yet' : 'No photos uploaded yet'"
-          @toggle="emit('toggle', $event)"
+      <div v-if="tab === 'upload'" class="grid flex-1 content-center gap-4 p-6">
+        <FileDropzone
+          class="min-h-72"
+          :accept="ACCEPT_BY_SLOT_KIND[target?.kind ?? 'image']"
+          multiple
+          :disabled="uploadProgress !== null"
+          :hint="`Drop ${noun}s here or click to select files. They go into the library, selected.`"
+          @files="emit('upload', $event)"
         />
-        <div v-if="tiles.length > 0" class="mt-6 grid justify-items-center gap-2">
-          <Button v-if="hasMore" variant="outline" :disabled="loadingMore" @click="emit('loadMore')">
-            <Spinner v-if="loadingMore" /> Load more
-          </Button>
-          <span class="text-xs text-muted-foreground tabular-nums">
-            {{ tiles.length }} of {{ total }} {{ noun }}s
-          </span>
-        </div>
+        <Progress v-if="uploadProgress !== null" :model-value="uploadProgress * 100" class="h-1.5" />
       </div>
+      <template v-else>
+        <div class="border-b px-6 py-3">
+          <MediaPickerToolbar
+            v-model:kind="kind"
+            v-model:search="search"
+            v-model:month="month"
+            v-model:orientation="orientation"
+            :months="months"
+          />
+        </div>
+        <div ref="scroller" class="relative min-h-0 flex-1 overflow-y-auto p-6">
+          <MediaPickerGroups
+            v-if="groups.length > 0"
+            :groups="groups"
+            :note="groupNote"
+            @select="emit('selectGroup', $event)"
+          />
+          <MediaLibraryGrid
+            :tiles="tiles"
+            :loading="loading"
+            :empty-title="target?.kind === 'video' ? 'No videos found' : 'No photos found'"
+            @toggle="(id, range) => emit('toggle', id, range)"
+          />
+          <MediaPickerPaging
+            v-if="tiles.length > 0"
+            v-model:page="page"
+            :paging="paging"
+            :page-count="pageCount"
+            :has-more="hasMore"
+            :loading-more="loadingMore"
+            :count-label="countLabel"
+            @load-more="emit('loadMore')"
+          />
+          <Button
+            v-if="paging === 'scroll'"
+            size="sm"
+            class="sticky bottom-0 left-full mt-2 shadow-md"
+            @click="toLatest"
+          >
+            <ArrowUp /> Jump to latest
+          </Button>
+        </div>
+      </template>
       <DialogFooter class="items-center border-t bg-background px-6 py-4">
-        <span v-if="selectedCount > 0" class="mr-auto text-sm text-muted-foreground">
-          {{ selectedCount }} selected
-        </span>
+        <span v-if="selectedCount > 0" class="mr-auto text-sm text-muted-foreground"
+          >{{ selectedCount }} selected</span
+        >
         <Button variant="outline" @click="open = false">Cancel</Button>
         <Button :disabled="selectedCount === 0" @click="emit('confirm')">
           Add {{ selectedCount > 0 ? selectedCount : '' }}

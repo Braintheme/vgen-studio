@@ -93,18 +93,19 @@ otherwise `make fixtures` synthesizes a landscape pair.
 REST under `/api/v1`, OpenAPI at `/api/docs` (JSON: `/api/docs-json`). Every error has the shape
 `{ "error": { "code": "VALIDATION_FAILED", "message": "...", "details": [{ "path": "props.fps", "message": "..." }] } }`.
 
-| Endpoint                                                                                    | Purpose                                                                                  |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET /engines`, `GET /templates[?engine=]`, `GET /templates/:id`                            | catalog; template detail includes the props JSON Schema, defaults, UI hints              |
-| `POST /media` (multipart `files`), `DELETE /media/:id`                                      | upload photos (JPEG/PNG/WebP) and audio (MP3/WAV/M4A/AAC); type is detected from content |
-| `GET /media/:id`, `GET /media/:id/file[?variant=preview\|peaks&download=1]`                 | metadata / file with HTTP Range (preview image, waveform peaks)                          |
-| `GET/POST /music`, `PATCH/DELETE /music/:id`, `POST /music/:id/default`                     | music library (a track = an uploaded audio file)                                         |
-| `GET/POST /presets[?templateId=]`, `PATCH/DELETE /presets/:id`, `POST /presets/:id/default` | style presets (style-scoped props only)                                                  |
-| `POST /renders` `{ templateId, props, quality?, presetId? }`                                | validate, store a props snapshot, enqueue; returns media/music warnings                  |
-| `GET /renders[?status=&templateId=&engine=&page=&pageSize=]`, `GET /renders/:id`            | jobs with output/thumbnail links                                                         |
-| `POST /renders/:id/cancel`, `POST /renders/:id/duplicate`, `DELETE /renders/:id`            | cancel / re-render with the same props / delete (409 while active)                       |
-| `GET /renders/:id/events`, `GET /renders/events`                                            | Server-Sent Events: status + progress (snapshot first for a single render)               |
-| `POST /previews` `{ templateId, props, frame? }`, `GET /previews/:key`                      | a still frame rendered by the engine's worker (engines without a browser player)         |
+| Endpoint                                                                                            | Purpose                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /engines`, `GET /templates[?engine=]`, `GET /templates/:id`                                    | catalog; template detail includes the props JSON Schema, defaults, UI hints                                                                  |
+| `POST /media` (multipart `files`), `DELETE /media/:id`                                              | upload photos (JPEG/PNG/WebP) and audio (MP3/WAV/M4A/AAC); type is detected from content                                                     |
+| `GET /media[?kind&sort&search&month&orientation&groupId&page&pageSize]`, `GET /media/months[?kind]` | the library (name search, upload month `YYYY-MM` UTC, `horizontal` / `vertical` / `square` by display size) and the months that have uploads |
+| `GET /media/:id`, `GET /media/:id/file[?variant=preview\|peaks&download=1]`                         | metadata / file with HTTP Range (preview image, waveform peaks)                                                                              |
+| `GET/POST /music`, `PATCH/DELETE /music/:id`, `POST /music/:id/default`                             | music library (a track = an uploaded audio file)                                                                                             |
+| `GET/POST /presets[?templateId=]`, `PATCH/DELETE /presets/:id`, `POST /presets/:id/default`         | style presets (style-scoped props only)                                                                                                      |
+| `POST /renders` `{ templateId, props, quality?, presetId? }`                                        | validate, store a props snapshot, enqueue; returns media/music warnings                                                                      |
+| `GET /renders[?status=&templateId=&engine=&page=&pageSize=]`, `GET /renders/:id`                    | jobs with output/thumbnail links                                                                                                             |
+| `POST /renders/:id/cancel`, `POST /renders/:id/duplicate`, `DELETE /renders/:id`                    | cancel / re-render with the same props / delete (409 while active)                                                                           |
+| `GET /renders/:id/events`, `GET /renders/events`                                                    | Server-Sent Events: status + progress (snapshot first for a single render)                                                                   |
+| `POST /previews` `{ templateId, props, frame? }`, `GET /previews/:key`                              | a still frame rendered by the engine's worker (engines without a browser player)                                                             |
 
 ```bash
 curl -F files=@fixtures/before.jpg -F files=@fixtures/after.jpg localhost:3800/api/v1/media

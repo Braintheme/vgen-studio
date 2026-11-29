@@ -15,3 +15,15 @@ export const OPTION_ICONS: Readonly<Record<string, Component>> = {
   'align-middle': AlignVerticalJustifyCenter,
   'align-bottom': AlignVerticalJustifyEnd,
 };
+
+/** Control points of a curve icon id (`curve:x1,y1,x2,y2`, see the engine's easing presets). */
+export type CurvePoints = readonly [number, number, number, number];
+
+export const curvePoints = (id: string | null): CurvePoints | null => {
+  if (!id?.startsWith('curve:')) return null;
+  const values = id.slice('curve:'.length).split(',').map(Number);
+  const [x1, y1, x2, y2] = values;
+  if (values.length !== 4 || x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined)
+    return null;
+  return values.every(Number.isFinite) ? [x1, y1, x2, y2] : null;
+};

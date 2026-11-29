@@ -111,6 +111,8 @@ export const prepareJobAssets = async (deps: PrepareDeps, input: PrepareInput): 
       items.push(
         await normalizePhoto(source, path.join(workDir, `${slot.key}-${index}.jpg`), {
           frame: input.frame,
+          // Templates that zoom far in ask for more pixels (see `MediaSlot.resolution`).
+          ...(slot.resolution ?? {}),
           // Image outputs sharpen once, at the size the photo is drawn (template hook).
           sharpen: stills ? 'off' : props.imageProcessing.sharpen,
         }),

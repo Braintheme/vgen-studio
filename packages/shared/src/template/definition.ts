@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { computeOutputMetadata, FORMAT_IDS, type Format, type OutputMetadata } from '../formats.js';
+import {
+  computeOutputMetadata,
+  DEFAULT_TEMPLATE_FORMATS,
+  type Format,
+  type OutputMetadata,
+} from '../formats.js';
 import { baseShape, type BaseProps, type DurationSpec, type TextField } from '../schema/base.js';
 import { deepMerge, type DeepPartial } from '../util.js';
 import {
@@ -65,11 +70,12 @@ const buildSchemas = <
 >(parts: {
   mediaSlots: Slots;
   duration: DurationSpec;
+  formats?: readonly Format[] | undefined;
   texts: TTexts;
   params: TParams;
 }) => {
   const settingsShape = {
-    ...baseShape(parts.duration),
+    ...baseShape(parts.duration, parts.formats),
     texts: z.object(parts.texts).prefault({} as z.input<z.ZodObject<TTexts>>),
     params: z.object(parts.params).prefault({} as z.input<z.ZodObject<TParams>>),
   };
@@ -126,7 +132,7 @@ export interface TemplateSpec<
   readonly texts: TTexts;
   /** Template-specific options (effects, transitions, ...). */
   readonly params: TParams;
-  /** Supported formats; all formats by default. */
+  /** Supported formats; `DEFAULT_TEMPLATE_FORMATS` by default (newer formats are opt-in). */
   readonly formats?: readonly Format[];
   readonly defaults?: DeepPartial<z.input<Schemas<Slots, TTexts, TParams>['settings']>>;
   readonly ui?: UiHints;
@@ -163,7 +169,7 @@ export const defineTemplate = <
     settingsSchema,
     defaults: spec.defaults ?? {},
     mediaSlots: spec.mediaSlots,
-    formats: spec.formats ?? FORMAT_IDS,
+    formats: spec.formats ?? DEFAULT_TEMPLATE_FORMATS,
     ...(spec.ui === undefined ? {} : { ui: spec.ui }),
     resolveMetadata: (props) => spec.resolveMetadata?.(props) ?? computeOutputMetadata(props),
     posterFrame: (props) => spec.posterFrame(props),

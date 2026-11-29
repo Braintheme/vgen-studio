@@ -25,7 +25,7 @@ export const myEngineManifest: EngineManifest = {
   name: 'My engine',
   version: '0.1.0+renderer.1.2.3', // adapter version (+ renderer version as build metadata)
   capabilities: {
-    formats: FORMAT_IDS, // 9:16, 16:9, 1:1, 4:5, 3:4
+    formats: FORMAT_IDS, // 9:16, 16:9, 1:1, 4:5, 3:4, 4:3
     fps: [30, 60],
     codecs: ['h264'],
     audio: true,

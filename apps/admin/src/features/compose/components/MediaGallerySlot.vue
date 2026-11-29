@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownAZ, ArrowLeftRight, Images, ChevronLeft, ChevronRight, Plus, X } from '@lucide/vue';
+import { ArrowDownAZ, ArrowLeftRight, ChevronLeft, ChevronRight, Plus, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FileDropzone from '@/components/common/FileDropzone.vue';
 import { Button } from '@/components/ui/button';
@@ -146,7 +146,9 @@ const onDrop = (index: number): void => {
         multiple
         :disabled="uploading"
         hint="Add"
+        :browse-on-click="false"
         @files="emit('upload', $event)"
+        @activate="emit('browse')"
       >
         <div class="flex flex-col items-center gap-1 p-2 text-center text-xs">
           <Plus class="size-5" />
@@ -155,16 +157,6 @@ const onDrop = (index: number): void => {
       </FileDropzone>
     </div>
     <div class="flex gap-4">
-      <Button
-        v-if="mediaSlot.kind === 'image' || mediaSlot.kind === 'video'"
-        variant="link"
-        size="sm"
-        class="h-auto p-0 text-xs"
-        :disabled="uploading"
-        @click="emit('browse')"
-      >
-        <Images class="size-3.5" /> From library
-      </Button>
       <Button
         v-if="group && mediaSlot.assets.length > 1"
         variant="link"

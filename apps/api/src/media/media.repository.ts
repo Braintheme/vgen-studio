@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MediaAssetEntity } from '@vgen/db';
-import { LIBRARY_MEDIA_KINDS, type MediaLibraryQuery } from '@vgen/shared';
+import {
+  LIBRARY_MEDIA_KINDS,
+  type MediaLibraryQuery,
+  type MediaMonths,
+  type MediaMonthsQuery,
+} from '@vgen/shared';
 import { In, Repository } from 'typeorm';
 
 /**
@@ -60,6 +65,21 @@ export class MediaRepository {
       .createQueryBuilder('asset')
       .where('asset.role = :role', { role: 'upload' })
       .andWhere('asset.kind IN (:...kinds)', { kinds: query.kind ? [query.kind] : [...LIBRARY_MEDIA_KINDS] });
+    if (query.search) {
+      // A literal match: `%` and `_` in the search are not wildcards.
+      const escaped = query.search.replace(/[\\%_]/g, (char) => `\\${char}`);
+      base.andWhere('asset.originalName ILIKE :search', { search: `%${escaped}%` });
+    }
+    if (query.month) {
+      base.andWhere(`to_char(asset.createdAt AT TIME ZONE 'UTC', 'YYYY-MM') = :month`, {
+        month: query.month,
+      });
+    }
+    if (query.orientation) {
+      // Width / height are the display size (EXIF orientation and video rotation applied).
+      const shape = { horizontal: '>', vertical: '<', square: '=' }[query.orientation];
+      base.andWhere(`asset.width ${shape} asset.height`);
+    }
     if (query.groupId) {
       base.andWhere(
         'EXISTS (SELECT 1 FROM media_group_item gi WHERE gi.asset_id = asset.id AND gi.group_id = :groupId)',
@@ -79,6 +99,20 @@ export class MediaRepository {
       .select('COALESCE(SUM(asset.size), 0)', 'bytes')
       .getRawOne<{ bytes: string }>();
     return { items, total, totalBytes: Number(sum?.bytes ?? 0) };
+  }
+
+  /** The months with uploaded photos / videos (newest first) and how many files each has. */
+  async libraryMonths(query: MediaMonthsQuery): Promise<MediaMonths> {
+    const rows = await this.repository
+      .createQueryBuilder('asset')
+      .select(`to_char(asset.createdAt AT TIME ZONE 'UTC', 'YYYY-MM')`, 'month')
+      .addSelect('COUNT(*)::int', 'count')
+      .where('asset.role = :role', { role: 'upload' })
+      .andWhere('asset.kind IN (:...kinds)', { kinds: query.kind ? [query.kind] : [...LIBRARY_MEDIA_KINDS] })
+      .groupBy('month')
+      .orderBy('month', 'DESC')
+      .getRawMany<{ month: string; count: number }>();
+    return rows.map((row) => ({ month: row.month, count: row.count }));
   }
 
   /** How many renders use each of the given media ids (ids no render uses are absent). */

@@ -14,7 +14,8 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  toggle: [id: string];
+  /** `range`: Shift was held (select from the last clicked file to this one). */
+  toggle: [id: string, range: boolean];
 }>();
 
 const SKELETONS = 12;
@@ -31,6 +32,11 @@ const SKELETONS = 12;
     :description="emptyDescription"
   />
   <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-    <MediaLibraryTile v-for="tile in tiles" :key="tile.id" :tile="tile" @toggle="emit('toggle', $event)" />
+    <MediaLibraryTile
+      v-for="tile in tiles"
+      :key="tile.id"
+      :tile="tile"
+      @toggle="(id, range) => emit('toggle', id, range)"
+    />
   </div>
 </template>

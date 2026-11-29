@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cubicBezier, ease, keyframes, progress } from './motion.js';
+import { cubicBezier, ease, keyframes, progress, steppedProgress } from './motion.js';
 
 describe('motion', () => {
   it('cubicBezier matches the CSS ease-in-out reference points', () => {
@@ -30,5 +30,20 @@ describe('motion', () => {
     ];
     expect(keyframes(-1, frames)).toBe(1);
     expect(keyframes(2, frames)).toBe(0);
+  });
+
+  it('steps progress on threes and lands exactly at the end', () => {
+    // 24 frames on threes = 8 poses: the first one shows at once.
+    expect(steppedProgress(-1, 24, 3)).toBe(0);
+    expect(steppedProgress(0, 24, 3)).toBe(1 / 8);
+    expect(steppedProgress(2, 24, 3)).toBe(1 / 8);
+    expect(steppedProgress(3, 24, 3)).toBe(2 / 8);
+    expect(steppedProgress(21, 24, 3)).toBe(1);
+    expect(steppedProgress(40, 24, 3)).toBe(1);
+  });
+
+  it('runs smoothly with a step of one frame', () => {
+    expect(steppedProgress(12, 24, 1)).toBe(0.5);
+    expect(steppedProgress(0, 0, 3)).toBe(1);
   });
 });

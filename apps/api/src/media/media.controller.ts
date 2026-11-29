@@ -25,6 +25,9 @@ import {
   MediaFileQuerySchema,
   MediaLibraryPageSchema,
   MediaLibraryQuerySchema,
+  MediaMonthsQuerySchema,
+  MediaMonthsSchema,
+  type MediaMonths,
   type BulkDeleteMediaResponse,
   type MediaAssetDto,
   type MediaCleanupResponse,
@@ -77,6 +80,15 @@ export class MediaController {
     @Query({ schema: MediaLibraryQuerySchema }) query: z.output<typeof MediaLibraryQuerySchema>,
   ): Promise<MediaLibraryPage> {
     return this.media.listLibrary(query);
+  }
+
+  /** The months that have uploaded photos / videos (newest first), for the date filter. */
+  @Get('months')
+  @ApiOkResponse({ standardSchema: MediaMonthsSchema })
+  months(
+    @Query({ schema: MediaMonthsQuerySchema }) query: z.output<typeof MediaMonthsQuerySchema>,
+  ): Promise<MediaMonths> {
+    return this.media.libraryMonths(query);
   }
 
   /** Deletes several uploads at once; the ones that cannot go are listed in `failed`. */

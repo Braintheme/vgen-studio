@@ -33,6 +33,12 @@ export interface MediaSlot<K extends string = string> {
    * (e.g. `params.clip`). The worker cuts that fragment; the admin edits it next to the video.
    */
   readonly range?: string;
+  /**
+   * Image slots of templates that zoom far into their photos: prepare them larger than the frame
+   * needs. `oversample` multiplies the cover size (default 1.25, never upscaled past the original),
+   * `maxSide` caps the long side (default 4096). Bigger photos cost render memory and time.
+   */
+  readonly resolution?: { readonly oversample: number; readonly maxSide: number };
 }
 
 export interface MediaSlotGroup {

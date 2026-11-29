@@ -49,8 +49,10 @@ image processing) extended with the template's text fields and `params`. One zod
 Renders keep a full props snapshot plus the template version, so a duplicate re-renders the same
 video (the admin warns when the template version changed since).
 
-Formats: 9:16 (1080×1920), 16:9 (1920×1080), 1:1 (1080×1080), 4:5 (1080×1350) and 3:4
-(1080×1440); every template offers all of them unless it pins `formats`.
+Formats: 9:16 (1080×1920), 16:9 (1920×1080), 1:1 (1080×1080), 4:5 (1080×1350), 3:4
+(1080×1440) and 4:3 (1440×1080). A template offers `DEFAULT_TEMPLATE_FORMATS` (all but 4:3) unless
+it lists its own `formats`; its format field (schema enum, admin select) holds only those, so a
+format added later never shows up in existing templates.
 
 A template's `output` is `video` (one MP4, the default) or `stills` (one image per frame, e.g.
 carousel slides; see "Render flow").
@@ -150,12 +152,12 @@ N days" (`POST /media/cleanup`, counted first with `dryRun`). Drafts live in the
 admin sends the files its drafts hold as `keepIds`: they are never cleaned up, and neither are
 files a project uses. Deleting a file a
 render uses keeps that render's video; only re-rendering it fails. Media slots can also pick
-already uploaded files ("From library") instead of uploading them again. No automatic cleanup.
+already uploaded files (the media dialog: a click on a slot opens the library) instead of uploading them again. No automatic cleanup.
 
 **Media groups** (`media_group` + `media_group_item`, `/media-groups`): named sets of library files
 the owner makes on the Media page (upload, select, "Create group"; rename, add, remove, delete —
 deleting a group keeps its files, deleting a file drops it from its groups). Files are listed in
-natural name order. "From library" on a list slot (e.g. `preset-reel`'s settings screenshots)
+natural name order. The media dialog of a list slot (e.g. `preset-reel`'s settings screenshots)
 offers the groups: one click selects a whole group. Files in a group count as used (kept by
 "Clean up unused"); the library can be filtered by group (`GET /media?groupId=`).
 

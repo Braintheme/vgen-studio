@@ -17,6 +17,8 @@ import type {
   MediaCleanupResponse,
   MediaLibraryPage,
   MediaLibraryQuery,
+  MediaMonths,
+  MediaMonthsQuery,
 } from '@vgen/shared';
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { ApiRequestError } from '@/api/errors';
@@ -81,7 +83,7 @@ export const useUploadMediaMutation = (): UseMutationReturnType<
       assets.forEach((asset) => {
         client.setQueryData(queryKeys.media.detail(asset.id), asset);
       });
-      // New files belong in the library lists (the Media page, "From library").
+      // New files belong in the library lists (the Media page, the media dialog).
       await client.invalidateQueries({ queryKey: queryKeys.media.libraryAll });
     },
   });
@@ -99,16 +101,31 @@ export const useMediaLibraryQuery = (
     enabled: computed(() => toValue(enabled)),
   });
 
-/** The media library page after page ("Load more"); uploads and deletes refresh it. */
+/**
+ * The media library page after page ("Load more"), from `startPage` on; uploads and deletes
+ * refresh it.
+ */
 export const useMediaLibraryInfiniteQuery = (
   query: MaybeRefOrGetter<MediaLibraryInfiniteQuery>,
   enabled: MaybeRefOrGetter<boolean> = true,
+  startPage: MaybeRefOrGetter<number> = 1,
 ): UseInfiniteQueryReturnType<InfiniteData<MediaLibraryPage, number>, ApiRequestError> =>
   useInfiniteQuery({
-    queryKey: computed(() => queryKeys.media.libraryInfinite(toValue(query))),
+    queryKey: computed(() => queryKeys.media.libraryInfinite(toValue(query), toValue(startPage))),
     queryFn: ({ pageParam, signal }) => mediaApi.list({ ...toValue(query), page: pageParam }, { signal }),
-    initialPageParam: 1,
+    initialPageParam: computed(() => toValue(startPage)),
     getNextPageParam: nextPageParam,
+    enabled: computed(() => toValue(enabled)),
+  });
+
+/** Months that have uploads (newest first), for the library's date filter. */
+export const useMediaMonthsQuery = (
+  query: MaybeRefOrGetter<MediaMonthsQuery>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+): UseQueryReturnType<MediaMonths, ApiRequestError> =>
+  useQuery({
+    queryKey: computed(() => queryKeys.media.months(toValue(query))),
+    queryFn: ({ signal }) => mediaApi.months(toValue(query), { signal }),
     enabled: computed(() => toValue(enabled)),
   });
 
