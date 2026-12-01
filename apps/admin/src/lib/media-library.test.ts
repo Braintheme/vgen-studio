@@ -15,6 +15,7 @@ const item = (id: string, overrides: Partial<MediaLibraryItemDto> = {}): MediaLi
   createdAt: '2026-10-10T10:00:00.000Z',
   url: `/api/v1/media/${id}/file`,
   previewUrl: null,
+  thumbUrl: null,
   peaksUrl: null,
   video: null,
   renderCount: 0,

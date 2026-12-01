@@ -26,7 +26,8 @@ export interface MediaTileView {
   readonly id: string;
   readonly kind: 'image' | 'video' | 'audio';
   readonly name: string;
-  readonly previewUrl: string | null;
+  /** The small grid image (the preview for files uploaded before thumbnails). */
+  readonly thumbUrl: string | null;
   readonly sizeLabel: string;
   readonly dateLabel: string;
   /** Videos only. */

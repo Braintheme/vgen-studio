@@ -157,6 +157,7 @@ make check                       # lint + unit tests + check-jitter + e2e (requi
 make admin-check                 # every admin page in headless Chrome, fails on runtime errors
 make lint / make test / make test-e2e / make check-jitter
 make seed                        # default preset per template, music from ./seed
+make media-thumbnails            # grid thumbnails for older uploads (idempotent)
 make studio                      # Remotion Studio :3801
 make demo args="--template=before-after-card --effects=split-slider --frames=0,100 --png"
 make demo args="--template=preset-reel --clip=/app/<video>.mp4 --screens=/app/<dir>"

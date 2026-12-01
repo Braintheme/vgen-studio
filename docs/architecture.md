@@ -154,6 +154,13 @@ files a project uses. Deleting a file a
 render uses keeps that render's video; only re-rendering it fails. Media slots can also pick
 already uploaded files (the media dialog: a click on a slot opens the library) instead of uploading them again. No automatic cleanup.
 
+Every photo and video gets two images at upload: the **preview** (`?variant=preview`, ~1600 px
+WebP, EXIF orientation applied; the live preview and slot cards use it) and, made from it, a
+**thumbnail** (`?variant=thumb`, `thumbUrl`: 400 px on the short side, ~20 KB) for everything shown
+many at a time: library grids, the media dialog, gallery slots, groups, project rows. Files uploaded
+before thumbnails existed get them with `make media-thumbnails` (idempotent); until then the admin
+falls back to the preview.
+
 **Media groups** (`media_group` + `media_group_item`, `/media-groups`): named sets of library files
 the owner makes on the Media page (upload, select, "Create group"; rename, add, remove, delete —
 deleting a group keeps its files, deleting a file drops it from its groups). Files are listed in

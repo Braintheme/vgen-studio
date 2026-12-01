@@ -49,6 +49,11 @@ export const MediaAssetDtoSchema = z.object({
    * frame of the same kind (videos).
    */
   previewUrl: z.string().nullable(),
+  /**
+   * Small preview for grids and slot cards: ~400 px on the short side, WebP (~20-40 KB), made
+   * from the preview. `null` for files uploaded before thumbnails existed (`make media-thumbnails`).
+   */
+  thumbUrl: z.string().nullable(),
   /** Waveform peaks JSON (audio only), see WaveformPeaksDto. */
   peaksUrl: z.string().nullable(),
   video: VideoInfoDtoSchema.nullable(),
@@ -58,7 +63,7 @@ export type MediaAssetDto = z.infer<typeof MediaAssetDtoSchema>;
 /** Files one `POST /media` request accepts; clients upload larger selections in batches. */
 export const MAX_UPLOAD_FILES_PER_REQUEST = 10;
 
-export const MEDIA_FILE_VARIANTS = ['original', 'preview', 'peaks', 'proxy', 'filmstrip'] as const;
+export const MEDIA_FILE_VARIANTS = ['original', 'preview', 'thumb', 'peaks', 'proxy', 'filmstrip'] as const;
 export type MediaFileVariant = (typeof MEDIA_FILE_VARIANTS)[number];
 
 export const MediaFileQuerySchema = z.object({

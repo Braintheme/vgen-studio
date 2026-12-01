@@ -142,7 +142,7 @@ export const useMediaPicker = (
                 id: group.id,
                 name: group.name,
                 count: files.length,
-                previewUrl: files[0]?.previewUrl ?? null,
+                previewUrl: files[0]?.thumbUrl ?? files[0]?.previewUrl ?? null,
               };
             })
             .filter((group) => group.count > 0)

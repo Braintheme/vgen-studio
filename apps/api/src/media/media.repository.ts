@@ -169,6 +169,29 @@ export class MediaRepository {
       .getMany();
   }
 
+  /** Uploaded photos / videos that have a preview but no thumbnail yet (uploaded before thumbnails). */
+  findWithoutThumbnail(): Promise<MediaAssetEntity[]> {
+    return this.repository
+      .createQueryBuilder('asset')
+      .where('asset.role = :role', { role: 'upload' })
+      .andWhere('asset.kind IN (:...kinds)', { kinds: [...LIBRARY_MEDIA_KINDS] })
+      .andWhere(`asset.meta ? 'previewKey'`)
+      .andWhere(`NOT asset.meta ? 'thumbKey'`)
+      .orderBy('asset.createdAt', 'DESC')
+      .getMany();
+  }
+
+  /** Records a thumbnail in `meta` (merged in SQL: the other keys stay as they are). */
+  async setThumbKey(id: string, thumbKey: string): Promise<void> {
+    await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ meta: () => `meta || jsonb_build_object('thumbKey', :thumbKey::text)` })
+      .where('id = :id', { id })
+      .setParameters({ thumbKey })
+      .execute();
+  }
+
   async delete(id: string): Promise<void> {
     await this.repository.delete({ id });
   }

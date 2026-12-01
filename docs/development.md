@@ -15,6 +15,7 @@ Node and pnpm on the host are optional (dependencies are installed inside a cont
 ```bash
 make up      # first run: creates .env, installs dependencies, migrates, starts everything
 make seed    # default style preset per template + music from ./seed (see seed/README.md)
+make media-thumbnails  # once, after upgrading: grid thumbnails for files uploaded before them
 make help    # all commands
 ```
 
@@ -98,7 +99,7 @@ REST under `/api/v1`, OpenAPI at `/api/docs` (JSON: `/api/docs-json`). Every err
 | `GET /engines`, `GET /templates[?engine=]`, `GET /templates/:id`                                    | catalog; template detail includes the props JSON Schema, defaults, UI hints                                                                  |
 | `POST /media` (multipart `files`), `DELETE /media/:id`                                              | upload photos (JPEG/PNG/WebP) and audio (MP3/WAV/M4A/AAC); type is detected from content                                                     |
 | `GET /media[?kind&sort&search&month&orientation&groupId&page&pageSize]`, `GET /media/months[?kind]` | the library (name search, upload month `YYYY-MM` UTC, `horizontal` / `vertical` / `square` by display size) and the months that have uploads |
-| `GET /media/:id`, `GET /media/:id/file[?variant=preview\|peaks&download=1]`                         | metadata / file with HTTP Range (preview image, waveform peaks)                                                                              |
+| `GET /media/:id`, `GET /media/:id/file[?variant=preview\|thumb\|peaks&download=1]`                  | metadata / file with HTTP Range (preview image, grid thumbnail, waveform peaks)                                                              |
 | `GET/POST /music`, `PATCH/DELETE /music/:id`, `POST /music/:id/default`                             | music library (a track = an uploaded audio file)                                                                                             |
 | `GET/POST /presets[?templateId=]`, `PATCH/DELETE /presets/:id`, `POST /presets/:id/default`         | style presets (style-scoped props only)                                                                                                      |
 | `POST /renders` `{ templateId, props, quality?, presetId? }`                                        | validate, store a props snapshot, enqueue; returns media/music warnings                                                                      |

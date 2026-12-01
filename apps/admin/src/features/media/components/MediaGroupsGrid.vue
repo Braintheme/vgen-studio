@@ -23,7 +23,8 @@ const emit = defineEmits<{
   remove: [group: MediaGroupDto];
 }>();
 
-const covers = (group: MediaGroupDto) => group.items.slice(0, 4).map((item) => item.previewUrl ?? item.url);
+const covers = (group: MediaGroupDto) =>
+  group.items.slice(0, 4).map((item) => item.thumbUrl ?? item.previewUrl ?? item.url);
 </script>
 
 <template>
