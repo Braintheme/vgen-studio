@@ -83,7 +83,7 @@ const onDrop = (index: number): void => {
         @drop.prevent="onDrop(index)"
       >
         <img
-          :src="asset.previewUrl ?? asset.url"
+          :src="asset.thumbUrl ?? asset.previewUrl ?? asset.url"
           :alt="`${mediaSlot.label} ${index + 1}`"
           class="size-full object-contain"
         />

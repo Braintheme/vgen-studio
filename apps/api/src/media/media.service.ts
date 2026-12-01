@@ -1,4 +1,5 @@
 import { rm } from 'node:fs/promises';
+import { buffer } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { MediaAssetEntity } from '@vgen/db';
@@ -13,13 +14,14 @@ import type {
   MediaLibraryPage,
   MediaLibraryQuery,
 } from '@vgen/shared';
-import type { StorageService } from '@vgen/storage';
+import { storageKeys, type StorageService } from '@vgen/storage';
 import { QueryFailedError } from 'typeorm';
 import { AppError, ConflictError, NotFoundError, ValidationFailedError } from '../common/errors.js';
 import { parseRange } from '../common/range.js';
 import { STORAGE } from '../storage/storage.module.js';
 import { MediaIngestService, type IncomingFile } from './media-ingest.service.js';
 import { toMediaDto } from './media.mapper.js';
+import { makeThumbnail } from './media-thumbnail.js';
 import { MediaRepository } from './media.repository.js';
 
 export interface MediaFile {
@@ -33,6 +35,7 @@ export interface MediaFile {
 /** Where derivative files are recorded in `MediaAsset.meta`, and how they are served. */
 const VARIANTS = {
   preview: { metaKey: 'previewKey', mime: 'image/webp', suffix: 'preview.webp' },
+  thumb: { metaKey: 'thumbKey', mime: 'image/webp', suffix: 'thumb.webp' },
   peaks: { metaKey: 'peaksKey', mime: 'application/json', suffix: 'peaks.json' },
   proxy: { metaKey: 'proxyKey', mime: 'video/mp4', suffix: 'proxy.mp4' },
   filmstrip: { metaKey: 'filmstripKey', mime: 'image/jpeg', suffix: 'filmstrip.jpg' },
@@ -232,6 +235,32 @@ export class MediaService {
     const result = await this.deleteUploads(unused.map((asset) => asset.id));
     this.logger.log(`cleanup: ${String(result.deleted.length)} unused uploads deleted`);
     return { count: result.deleted.length, bytes: result.freedBytes, deleted: true };
+  }
+
+  /**
+   * Adds the thumbnail to photos and videos uploaded before thumbnails existed (made from each
+   * one's preview; `make media-thumbnails`). Safe to run again: files that have one are skipped.
+   */
+  async addMissingThumbnails(
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<{ readonly added: number; readonly failed: number }> {
+    const assets = await this.repository.findWithoutThumbnail();
+    let added = 0;
+    let failed = 0;
+    for (const asset of assets) {
+      try {
+        const preview = await buffer(await this.storage.read(String(asset.meta['previewKey'])));
+        const thumbKey = storageKeys.derivative(asset.id, 'thumb.webp');
+        await this.storage.put(thumbKey, await makeThumbnail(preview));
+        await this.repository.setThumbKey(asset.id, thumbKey);
+        added += 1;
+      } catch (error) {
+        failed += 1;
+        this.logger.warn(`thumbnail of ${asset.id} failed: ${String(error)}`);
+      }
+      onProgress?.(added + failed, assets.length);
+    }
+    return { added, failed };
   }
 
   /** Deletes generated assets (render output, thumbnail) and their files; for the renders module. */

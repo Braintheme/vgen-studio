@@ -102,6 +102,10 @@ migration-generate: ## Generate a migration from entity changes: make migration-
 seed: ## Seed default style presets and music (from ./seed)
 	$(COMPOSE) run --rm $(TOOLS) pnpm --filter @vgen/api seed
 
+.PHONY: media-thumbnails
+media-thumbnails: ## Add grid thumbnails to photos / videos uploaded before they existed (safe to rerun)
+	$(COMPOSE) run --rm $(TOOLS) pnpm --filter @vgen/api thumbnails
+
 ##@ Development
 
 .PHONY: fake-on

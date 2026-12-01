@@ -9,11 +9,11 @@ import {
 import { toMediaDto } from '../media/media.mapper.js';
 import type { LastRenderRow } from './projects.repository.js';
 
-/** A project's thumbnail: a photo's preview, or a clip's poster. */
+/** A project's thumbnail: a photo's (or a clip poster's) small thumbnail, else its preview. */
 export const toThumbnail = (asset: MediaAssetEntity | undefined): RenderFileDto | null => {
   if (!asset) return null;
   const dto = toMediaDto(asset);
-  const url = dto.previewUrl ?? (asset.kind === 'image' ? dto.url : null);
+  const url = dto.thumbUrl ?? dto.previewUrl ?? (asset.kind === 'image' ? dto.url : null);
   return url ? { assetId: asset.id, url, size: asset.size } : null;
 };
 

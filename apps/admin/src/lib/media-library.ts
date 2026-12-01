@@ -14,7 +14,7 @@ export const toMediaTiles = (
     id: item.id,
     kind: item.kind,
     name: item.originalName,
-    previewUrl: item.previewUrl,
+    thumbUrl: item.thumbUrl ?? item.previewUrl,
     sizeLabel: formatBytes(item.size),
     dateLabel: formatRelativeTime(item.createdAt, now),
     durationLabel:

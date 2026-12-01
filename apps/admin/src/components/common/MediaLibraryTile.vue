@@ -32,8 +32,8 @@ const emit = defineEmits<{
   >
     <div class="relative aspect-square bg-muted">
       <img
-        v-if="tile.previewUrl"
-        :src="tile.previewUrl"
+        v-if="tile.thumbUrl"
+        :src="tile.thumbUrl"
         :alt="tile.name"
         loading="lazy"
         class="size-full object-cover"

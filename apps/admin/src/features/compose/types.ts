@@ -88,7 +88,7 @@ export interface MediaPickerGroup {
   readonly name: string;
   /** Files of the slot's kind in the group. */
   readonly count: number;
-  /** The first file's preview. */
+  /** The first file's thumbnail (or preview). */
   readonly previewUrl: string | null;
 }
 

@@ -21,6 +21,7 @@ import { storageKeys, type StorageService } from '@vgen/storage';
 import sharp from 'sharp';
 import { UnsupportedMediaError } from '../common/errors.js';
 import { STORAGE } from '../storage/storage.module.js';
+import { makeThumbnail } from './media-thumbnail.js';
 import { MediaRepository } from './media.repository.js';
 
 export interface IncomingFile {
@@ -138,6 +139,8 @@ export class MediaIngestService {
       .toBuffer();
     const previewKey = storageKeys.derivative(id, 'preview.webp');
     await this.storage.put(previewKey, preview);
+    const thumbKey = storageKeys.derivative(id, 'thumb.webp');
+    await this.storage.put(thumbKey, await makeThumbnail(preview));
     return this.repository.save({
       id,
       kind: 'image',
@@ -150,7 +153,7 @@ export class MediaIngestService {
       height: info.height,
       durationSec: null,
       checksum: await sha256(file.path),
-      meta: { previewKey, colorSpace: info.colorSpace, hasIccProfile: info.hasIccProfile },
+      meta: { previewKey, thumbKey, colorSpace: info.colorSpace, hasIccProfile: info.hasIccProfile },
     });
   }
 
@@ -189,7 +192,7 @@ export class MediaIngestService {
 
   /**
    * Videos keep the original for renders and get browser-friendly derivatives: a poster
-   * (the `preview` variant), an H.264 proxy for the player and a filmstrip for trimming.
+   * (the `preview` variant, plus its `thumb`), an H.264 proxy for the player and a filmstrip for trimming.
    */
   private async ingestVideo(file: IncomingFile): Promise<MediaAssetEntity> {
     const info = await probeVideo(file.path).catch(() => null);
@@ -237,14 +240,14 @@ export class MediaIngestService {
     };
     const posterJpeg = path.join(work, 'poster.jpg');
     await extractVideoPoster(input, posterJpeg, info).catch(failed('poster'));
+    const preview = await sharp(posterJpeg)
+      .resize(PREVIEW_SIDE, PREVIEW_SIDE, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer();
     const previewKey = storageKeys.derivative(id, 'preview.webp');
-    await this.storage.put(
-      previewKey,
-      await sharp(posterJpeg)
-        .resize(PREVIEW_SIDE, PREVIEW_SIDE, { fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 82 })
-        .toBuffer(),
-    );
+    await this.storage.put(previewKey, preview);
+    const thumbKey = storageKeys.derivative(id, 'thumb.webp');
+    await this.storage.put(thumbKey, await makeThumbnail(preview));
 
     const proxyFile = path.join(work, 'proxy.mp4');
     await makeVideoProxy(input, proxyFile, info).catch(failed('proxy'));
@@ -256,6 +259,6 @@ export class MediaIngestService {
     const filmstripKey = storageKeys.derivative(id, 'filmstrip.jpg');
     await this.storage.putFile(filmstripKey, filmstripFile);
 
-    return { previewKey, proxyKey, filmstripKey, filmstrip };
+    return { previewKey, thumbKey, proxyKey, filmstripKey, filmstrip };
   }
 }
