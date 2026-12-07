@@ -1,7 +1,7 @@
 // Pure JSON Schema -> form description. Turns the props JSON Schema of a template
 // (with vgen field metadata: title, widget, optionLabels, unit, step) into typed field
 // specs that the schema-form components render. No Vue here: fully unit-testable.
-import { FONTS, type UiVisibleWhen } from '@vgen/shared';
+import { ALL_FONTS, type UiVisibleWhen } from '@vgen/shared';
 import { valueAtPath } from './utils';
 
 export interface FieldOption {
@@ -47,7 +47,7 @@ export type FieldSpec =
     })
   /** A template text: `{ enabled, value }` with an on/off switch. */
   | (FieldBase & { readonly kind: 'text'; readonly multiline: boolean; readonly maxLength: number | null })
-  | (FieldBase & { readonly kind: 'string'; readonly maxLength: number | null })
+  | (FieldBase & { readonly kind: 'string'; readonly multiline: boolean; readonly maxLength: number | null })
   /**
    * An object whose child objects are shown side by side (e.g. before | after adjustments);
    * their fields line up row by row.
@@ -135,7 +135,7 @@ const DEFAULT_SLIDER_STEP = 1;
 /** Enums with at most this many options render as a segmented control. */
 const SEGMENTED_MAX_OPTIONS = 3;
 const FONT_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
-  FONTS.map((font) => [font.id, font.family]),
+  ALL_FONTS.map((font) => [font.id, font.family]),
 );
 
 const humanize = (key: string): string =>
@@ -241,8 +241,14 @@ const describeLeaf = (node: Node, path: string, label: string): FieldSpec | null
     }
     return { kind: 'number', path, label, min, max, unit };
   }
-  if (type === 'string' && (widget === null || widget === 'text')) {
-    return { kind: 'string', path, label, maxLength: num(node, 'maxLength') };
+  if (type === 'string' && (widget === null || widget === 'text' || widget === 'textarea')) {
+    return {
+      kind: 'string',
+      path,
+      label,
+      multiline: widget === 'textarea',
+      maxLength: num(node, 'maxLength'),
+    };
   }
   return null;
 };
@@ -310,6 +316,35 @@ const nodeAt = (schema: Node, path: string): Node | null => {
 export const childPaths = (schema: Node, path: string): string[] => {
   const node = nodeAt(schema, path);
   return node ? Object.keys(properties(node)).map((key) => `${path}.${key}`) : [];
+};
+
+/**
+ * The fields of one item of a list slot (see `MediaSlotItems`): entry `index` of the array at
+ * `path`, for a file of `kind` (settings meant for the other kind, `forKind`, are left out).
+ */
+export const itemFields = (
+  schema: Node,
+  path: string,
+  index: number,
+  kind: 'image' | 'video',
+  hiddenPaths: readonly string[] = [],
+): FieldSpec[] => {
+  const array = nodeAt(schema, path);
+  const item = array && isNode(array['items']) ? array['items'] : null;
+  if (!item) return [];
+  const hidden = new Set(hiddenPaths);
+  return Object.entries(properties(item))
+    .filter(([, child]) => {
+      const forKind = str(child, 'forKind');
+      return forKind === null || forKind === kind;
+    })
+    .flatMap(([key, child]) => expand(child, `${path}.${String(index)}.${key}`, hidden));
+};
+
+/** The widget of the field at a settings path (e.g. `params.text` -> `text-style`), if any. */
+export const widgetAt = (schema: Node, path: string): string | null => {
+  const node = nodeAt(schema, path);
+  return node ? str(node, 'widget') : null;
 };
 
 /** Builds form sections from a layout; empty sections are dropped. */

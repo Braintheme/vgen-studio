@@ -78,6 +78,7 @@ export class TemplatesService {
         ...(slot.description ? { description: slot.description } : {}),
         ...(slot.multiple ? { multiple: { ...slot.multiple } } : {}),
         ...(slot.group ? { group: { size: slot.group.size, labels: [...slot.group.labels] } } : {}),
+        ...(slot.items ? { items: { ...slot.items } } : {}),
       })),
     };
   }

@@ -12,12 +12,24 @@ const props = defineProps<{
   input: PlayerInput | null;
 }>();
 
+const emit = defineEmits<{
+  /** The mounted player (null once destroyed), for hosts that control it (seek, pause). */
+  handle: [handle: PlayerHandle | null];
+}>();
+
 const container = useTemplateRef<HTMLDivElement>('container');
 const handle = shallowRef<PlayerHandle | null>(null);
 
 const destroy = (): void => {
-  handle.value?.destroy();
+  if (!handle.value) return;
+  handle.value.destroy();
   handle.value = null;
+  emit('handle', null);
+};
+
+const mount = (adapter: PlayerAdapter<HTMLElement>, element: HTMLElement, input: PlayerInput): void => {
+  handle.value = adapter.mount(element, input);
+  emit('handle', handle.value);
 };
 
 watch(
@@ -25,7 +37,7 @@ watch(
   ([adapter, element]) => {
     destroy();
     if (adapter && element && props.input) {
-      handle.value = adapter.mount(element, props.input);
+      mount(adapter, element, props.input);
     }
   },
   { flush: 'post' },
@@ -38,7 +50,7 @@ watch(
     if (handle.value) {
       handle.value.update(input);
     } else if (props.adapter && container.value) {
-      handle.value = props.adapter.mount(container.value, input);
+      mount(props.adapter, container.value, input);
     }
   },
 );

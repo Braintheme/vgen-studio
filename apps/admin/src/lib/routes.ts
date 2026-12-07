@@ -9,6 +9,7 @@ export const ROUTE_NAMES = {
   music: 'music',
   presets: 'presets',
   media: 'media',
+  settings: 'settings',
 } as const;
 
 export type RouteName = (typeof ROUTE_NAMES)[keyof typeof ROUTE_NAMES];
@@ -22,6 +23,7 @@ export const ROUTE_PATHS: Record<RouteName, string> = {
   music: '/music',
   presets: '/presets',
   media: '/media',
+  settings: '/settings',
 };
 
 /** Route parameter names. */
@@ -45,6 +47,7 @@ export const routeTo = {
     query: presetId ? { [ROUTE_QUERY.preset]: presetId } : {},
   }),
   music: () => ({ name: ROUTE_NAMES.music }),
+  settings: () => ({ name: ROUTE_NAMES.settings }),
   projects: () => ({ name: ROUTE_NAMES.projects }),
   project: (projectId: string) => ({
     name: ROUTE_NAMES.project,

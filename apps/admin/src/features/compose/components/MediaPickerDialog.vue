@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
+import { SLOT_KIND_NOUNS } from '@/lib/media-kinds';
 import type { MediaTileView } from '@/lib/ui-types';
 import { ACCEPT_BY_SLOT_KIND } from '@/features/compose/constants';
 import type {
@@ -54,6 +55,7 @@ const emit = defineEmits<{
   upload: [files: File[]];
   confirm: [];
 }>();
+
 const open = defineModel<boolean>('open', { required: true });
 const tab = defineModel<PickerTab>('tab', { required: true });
 const page = defineModel<number>('page', { required: true });
@@ -62,20 +64,30 @@ const search = defineModel<string>('search', { required: true });
 const month = defineModel<string | null>('month', { required: true });
 const orientation = defineModel<MediaOrientation | null>('orientation', { required: true });
 
+defineSlots<{
+  /** The Pixabay tab's content (search and results), supplied by the screen. */
+  pixabay?: () => unknown;
+}>();
+
 const TABS: readonly { readonly id: PickerTab; readonly label: string }[] = [
   { id: 'library', label: 'Media library' },
   { id: 'upload', label: 'Upload files' },
+  { id: 'pixabay', label: 'Pixabay' },
 ];
-const noun = computed(() => (props.target?.kind === 'video' ? 'video' : 'photo'));
+
+/** One file of the slot's kind and several, e.g. `photo` / `photos`. */
+const nouns = computed(() => SLOT_KIND_NOUNS[props.target?.kind ?? 'image']);
 const hint = computed(() => {
   const target = props.target;
   if (!target) return '';
   if (target.paired) return 'Select one photo, or two: the original goes to Before and its edit to After.';
   return target.room > 1
-    ? `Select up to ${String(target.room)} ${noun.value}s.`
-    : `Select one ${noun.value}.`;
+    ? `Select up to ${String(target.room)} ${nouns.value[1]}.`
+    : `Select one ${nouns.value[0]}.`;
 });
-const countLabel = computed(() => `${String(props.tiles.length)} of ${String(props.total)} ${noun.value}s`);
+const countLabel = computed(
+  () => `${String(props.tiles.length)} of ${String(props.total)} ${nouns.value[1]}`,
+);
 const scroller = useTemplateRef<HTMLElement>('scroller');
 const toLatest = (): void => {
   scroller.value?.scrollTo({ top: 0 });
@@ -109,13 +121,16 @@ const toLatest = (): void => {
           </button>
         </div>
       </DialogHeader>
-      <div v-if="tab === 'upload'" class="grid flex-1 content-center gap-4 p-6">
+      <div v-if="tab === 'pixabay'" class="min-h-0 flex-1 overflow-y-auto p-6">
+        <slot name="pixabay" />
+      </div>
+      <div v-else-if="tab === 'upload'" class="grid flex-1 content-center gap-4 p-6">
         <FileDropzone
           class="min-h-72"
           :accept="ACCEPT_BY_SLOT_KIND[target?.kind ?? 'image']"
           multiple
           :disabled="uploadProgress !== null"
-          :hint="`Drop ${noun}s here or click to select files. They go into the library, selected.`"
+          :hint="`Drop ${nouns[1]} here or click to select files. They go into the library, selected.`"
           @files="emit('upload', $event)"
         />
         <Progress v-if="uploadProgress !== null" :model-value="uploadProgress * 100" class="h-1.5" />
@@ -140,7 +155,7 @@ const toLatest = (): void => {
           <MediaLibraryGrid
             :tiles="tiles"
             :loading="loading"
-            :empty-title="target?.kind === 'video' ? 'No videos found' : 'No photos found'"
+            :empty-title="`No ${nouns[1]} found`"
             @toggle="(id, range) => emit('toggle', id, range)"
           />
           <MediaPickerPaging

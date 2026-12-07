@@ -29,6 +29,18 @@ export type FieldWidget =
   | 'sound-effect'
   /** `{ shadows, midtones, highlights }` of `{ hue, amount }`: Final Cut-like colour wheels. */
   | 'color-wheels'
+  /**
+   * The per-item settings of a list slot (an array, see `MediaSlotItems`): one row per item with
+   * its file and its fields.
+   */
+  | 'slot-items'
+  /**
+   * Free-placed text layers (see the Remotion engine's `core/text-layers`): `text-style` is the
+   * looks and places every scene shares, edited in the text inspector; `scene-overlay` is one
+   * scene's own layout (stored only, edited on the preview frame).
+   */
+  | 'text-style'
+  | 'scene-overlay'
   /** Engine/template specific widgets. */
   | `custom:${string}`;
 
@@ -52,6 +64,8 @@ declare module 'zod' {
     unit?: string;
     /** Bounds of compound widgets, e.g. the allowed fragment length of a `video-range`. */
     limits?: { min: number; max: number };
+    /** A list slot's item setting that applies to one kind of file only (e.g. a photo's duration). */
+    forKind?: 'image' | 'video';
   }
 }
 

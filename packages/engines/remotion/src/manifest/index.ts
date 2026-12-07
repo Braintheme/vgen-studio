@@ -3,6 +3,8 @@ import { FORMAT_IDS, type EngineManifest } from '@vgen/shared';
 import { beforeAfterCardTemplate } from '../templates/before-after-card/manifest.js';
 import { beforeAfterCarouselTemplate } from '../templates/before-after-carousel/manifest.js';
 import { beforeAfterTemplate } from '../templates/before-after/manifest.js';
+import { marketingReelTemplate } from '../templates/marketing-reel/manifest.js';
+import { marketingSlidesTemplate } from '../templates/marketing-slides/manifest.js';
 import { paletteGradeTemplate } from '../templates/palette-grade/manifest.js';
 import { photoNestZoomableTemplate } from '../templates/photo-nest-zoomable/manifest.js';
 import { photoPairCrossTemplate } from '../templates/photo-pair-cross/manifest.js';
@@ -35,6 +37,8 @@ export const remotionEngineManifest: EngineManifest = {
     beforeAfterCarouselTemplate,
     photoPairCrossTemplate,
     photoNestZoomableTemplate,
+    marketingReelTemplate,
+    marketingSlidesTemplate,
   ],
 };
 
@@ -54,3 +58,7 @@ export { photoPairCrossTemplate } from '../templates/photo-pair-cross/manifest.j
 export type { PhotoPairCrossProps } from '../templates/photo-pair-cross/manifest.js';
 export { photoNestZoomableTemplate } from '../templates/photo-nest-zoomable/manifest.js';
 export type { PhotoNestZoomableProps } from '../templates/photo-nest-zoomable/manifest.js';
+export { marketingReelTemplate } from '../templates/marketing-reel/manifest.js';
+export type { MarketingReelProps } from '../templates/marketing-reel/manifest.js';
+export { marketingSlidesTemplate } from '../templates/marketing-slides/manifest.js';
+export type { MarketingSlidesProps } from '../templates/marketing-slides/manifest.js';

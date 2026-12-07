@@ -3,6 +3,8 @@
 //        [--frames=60,150 | --frames=40-80] [--png] [--range=40-120] [--crf=0]
 //        [--duration=13] [--out=dir] [--set=params.finale=rereveal] [--set='texts.x.value=Line 1\nLine 2']
 //        [--clip=<video>] [--screens=<dir of images>]   (templates with a video / list slot)
+//        [--scenes=<dir of photos and videos>]   (a `visual` list slot, e.g. marketing-reel;
+//        texts per scene: --set='params.scenes.0.text=Hello *world*')
 //        [--scale=2]   (image templates: every slide is a still; 2 = twice the format's size)
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,7 +14,14 @@ import { bundle } from '@remotion/bundler';
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import sharp from 'sharp';
 import { clipSize, cutVideoClip, probeVideo } from '@vgen/media';
-import { FORMAT_IDS, FormatSchema, FORMATS, parseTemplateProps, valueAtPath } from '@vgen/shared';
+import {
+  FORMAT_IDS,
+  FormatSchema,
+  FORMATS,
+  parseTemplateProps,
+  slotRangePath,
+  valueAtPath,
+} from '@vgen/shared';
 import { REVEAL_EFFECTS } from '../src/core/reveals/registry.js';
 import { webpackOverride } from '../src/remotion/webpack-override.js';
 import { ensureRemotionBrowser } from '../src/server/browser.js';
@@ -46,6 +55,8 @@ const { values } = parseArgs({
     clip: { type: 'string' },
     /** Folder of images (sorted by name) for a template's list slot. */
     screens: { type: 'string' },
+    /** Folder of photos and videos (sorted by name) for a template's `visual` list slot. */
+    scenes: { type: 'string' },
     /** Pixel density of stills (image templates render every slide when `--frames` is omitted). */
     scale: { type: 'string', default: '1' },
   },
@@ -70,9 +81,17 @@ const fakeId = (index: number): string => `00000000-0000-4000-8000-${String(inde
 const videoSlot = template.mediaSlots.find((slot) => slot.kind === 'video');
 const listSlot = template.mediaSlots.find((slot) => slot.multiple);
 const IMAGE = /\.(jpe?g|png|webp)$/i;
+const VIDEO = /\.(mp4|mov|m4v|webm)$/i;
 const screenFiles = values.screens
   ? (await readdir(path.resolve(values.screens))).filter((file) => IMAGE.test(file)).sort()
   : [];
+const sceneDir = path.resolve(values.scenes ?? '.');
+const sceneFiles = values.scenes
+  ? (await readdir(sceneDir)).filter((file) => IMAGE.test(file) || VIDEO.test(file)).sort()
+  : [];
+if (listSlot?.kind === 'visual' && sceneFiles.length === 0) {
+  throw new Error(`Template "${template.id}" needs --scenes=<dir> for its "${listSlot.key}" slot`);
+}
 if (videoSlot && !values.clip) {
   throw new Error(`Template "${template.id}" needs --clip=<video> for its "${videoSlot.key}" slot`);
 }
@@ -80,7 +99,13 @@ const media: Record<string, string | string[]> = {
   before: '00000000-0000-4000-8000-00000000b4f0',
   after: '00000000-0000-4000-8000-0000000a47e2',
   ...(videoSlot ? { [videoSlot.key]: fakeId(1) } : {}),
-  ...(listSlot ? { [listSlot.key]: screenFiles.map((_, index) => fakeId(100 + index)) } : {}),
+  ...(listSlot
+    ? {
+        [listSlot.key]: (listSlot.kind === 'visual' ? sceneFiles : screenFiles).map((_, index) =>
+          fakeId(100 + index),
+        ),
+      }
+    : {}),
 };
 /** Effects this template accepts (null: it has no reveal effect choice). */
 const effects: (string | null)[] = (values.effects?.split(',') ?? REVEAL_EFFECTS.ids).filter(
@@ -113,6 +138,34 @@ const overrides = values.set.reduce<Record<string, unknown>>((acc, entry) => {
   return acc;
 }, {});
 
+/**
+ * Item settings of a `visual` slot: a video's fragment (its first seconds, the template's default
+ * length) and its mirrored length, like the admin; `--set=params.scenes.<n>.…` on top.
+ */
+const sceneVideos = await Promise.all(
+  sceneFiles.map(async (file) => (VIDEO.test(file) ? probeVideo(path.join(sceneDir, file)) : null)),
+);
+if (listSlot?.items) {
+  const field = listSlot.items.field.split('.');
+  const parent = field.slice(0, -1).reduce<Record<string, unknown>>((cursor, part) => {
+    cursor[part] ??= {};
+    return cursor[part] as Record<string, unknown>;
+  }, overrides);
+  const key = field.at(-1) ?? '';
+  const given = (parent[key] ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  parent[key] = sceneFiles.map((_, index) => {
+    const video = sceneVideos[index];
+    const own = given[String(index)] ?? {};
+    if (!video || !listSlot.items?.range) return own;
+    const endSec = Math.min(3.5, video.durationSec);
+    return {
+      [listSlot.items.range]: { startSec: 0, endSec },
+      ...(listSlot.items.length ? { [listSlot.items.length]: endSec } : {}),
+      ...own,
+    };
+  });
+}
+
 // --photos=<dir> with before.jpg/after.jpg (e.g. stills of a reference video); else the fixtures.
 const photosDir = values.photos ? path.resolve(values.photos) : studioDir;
 const sizeOf = async (file: string): Promise<{ width: number; height: number }> => {
@@ -134,6 +187,15 @@ const screens = await Promise.all(
     const source = path.join(path.resolve(values.screens ?? '.'), file);
     await copyFile(source, path.join(assetsDir, name));
     const { width, height } = await sharp(source).metadata();
+    return { name, width, height };
+  }),
+);
+const sceneImages = await Promise.all(
+  sceneFiles.map(async (file, index) => {
+    if (!IMAGE.test(file)) return null;
+    const name = `scene-${String(index).padStart(2, '0')}${path.extname(file).toLowerCase()}`;
+    await copyFile(path.join(sceneDir, file), path.join(assetsDir, name));
+    const { width, height } = await sharp(path.join(sceneDir, file)).metadata();
     return { name, width, height };
   }),
 );
@@ -170,6 +232,44 @@ const prepareClip = async (props: { fps: number; format: keyof typeof FORMATS },
   };
 };
 
+/** The files of a `visual` slot: photos as they are, videos cut to their item's fragment. */
+const prepareScenes = async (props: { fps: number; format: keyof typeof FORMATS }) => {
+  if (listSlot?.kind !== 'visual') return [];
+  return Promise.all(
+    sceneFiles.map(async (file, index) => {
+      const image = sceneImages[index];
+      if (image)
+        return { kind: 'image', src: `${base}/${image.name}`, width: image.width, height: image.height };
+      const info = sceneVideos[index];
+      if (!info) throw new Error(`${file}: no video stream`);
+      const rangePath = slotRangePath(listSlot, index);
+      const value = (rangePath ? valueAtPath(props, rangePath) : null) as {
+        startSec?: number;
+        endSec?: number;
+      } | null;
+      const startSec = value?.startSec ?? 0;
+      const durationSec = Math.min(value?.endSec ?? info.durationSec, info.durationSec) - startSec;
+      const size = clipSize(info, FORMATS[props.format], 2, 2880);
+      const name = `scene-${String(index).padStart(2, '0')}-${props.format.replace(':', 'x')}.mp4`;
+      await cutVideoClip(path.join(sceneDir, file), path.join(assetsDir, name), {
+        startSec,
+        durationSec,
+        fps: props.fps,
+        size,
+        keepAudio: info.hasAudio,
+      });
+      return {
+        kind: 'video',
+        src: `${base}/${name}`,
+        ...size,
+        durationSec,
+        startSec: 0,
+        hasAudio: info.hasAudio,
+      };
+    }),
+  );
+};
+
 const browserExecutable = await ensureRemotionBrowser();
 const t0 = performance.now();
 const serveUrl = await bundle({
@@ -198,12 +298,15 @@ for (const format of formats) {
           after: { kind: 'image', src: `${base}/after.jpg`, ...fixtureInfo.after },
           ...(listSlot
             ? {
-                [listSlot.key]: screens.map((screen) => ({
-                  kind: 'image',
-                  src: `${base}/${screen.name}`,
-                  width: screen.width,
-                  height: screen.height,
-                })),
+                [listSlot.key]:
+                  listSlot.kind === 'visual'
+                    ? await prepareScenes(parsed.data)
+                    : screens.map((screen) => ({
+                        kind: 'image',
+                        src: `${base}/${screen.name}`,
+                        width: screen.width,
+                        height: screen.height,
+                      })),
               }
             : {}),
           ...(await prepareClip(

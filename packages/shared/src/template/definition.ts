@@ -49,6 +49,11 @@ export interface TemplateDefinition<P extends BaseProps = BaseProps> {
   resolveMetadata(props: P): OutputMetadata;
   /** Frame used for thumbnails / poster images. */
   posterFrame(props: P): number;
+  /**
+   * Frame that shows item `index` of a list slot with item settings (e.g. a reel's scene), where
+   * the admin seeks to edit that item on the frame. Without it the preview stays where it is.
+   */
+  itemFrame?(props: P, slotKey: string, index: number): number;
   /** Non-blocking checks shown in the UI (e.g. aspect mismatch). */
   checkMedia?(media: MediaInfoMap): readonly MediaWarning[];
   /** Template-specific asset preparation, run by the worker after generic normalization. */
@@ -138,6 +143,7 @@ export interface TemplateSpec<
   readonly ui?: UiHints;
   resolveMetadata?(props: P): OutputMetadata;
   posterFrame(props: P): number;
+  itemFrame?(props: P, slotKey: string, index: number): number;
   checkMedia?(media: MediaInfoMap): readonly MediaWarning[];
   prepareAssets?(context: PrepareAssetsContext<P>): Promise<PreparedMediaMap>;
   soundTracks?(props: P): Readonly<Record<string, string>>;
@@ -173,6 +179,7 @@ export const defineTemplate = <
     ...(spec.ui === undefined ? {} : { ui: spec.ui }),
     resolveMetadata: (props) => spec.resolveMetadata?.(props) ?? computeOutputMetadata(props),
     posterFrame: (props) => spec.posterFrame(props),
+    ...(spec.itemFrame === undefined ? {} : { itemFrame: spec.itemFrame.bind(spec) }),
     ...(spec.checkMedia === undefined ? {} : { checkMedia: spec.checkMedia.bind(spec) }),
     ...(spec.prepareAssets === undefined ? {} : { prepareAssets: spec.prepareAssets.bind(spec) }),
     ...(spec.soundTracks === undefined ? {} : { soundTracks: spec.soundTracks.bind(spec) }),

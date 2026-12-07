@@ -1,5 +1,6 @@
-import type { TemplateSummaryDto } from '@vgen/shared';
+import type { SlotMediaKind, TemplateSummaryDto } from '@vgen/shared';
 import { computed, type ComputedRef } from 'vue';
+import { slotKindCount } from '@/lib/media-kinds';
 import { routeTo } from '@/lib/routes';
 import { useEnginesQuery, useTemplatesQuery } from '@/queries/catalog';
 import type { ApiRequestError } from '@/queries/errors';
@@ -12,15 +13,13 @@ export interface TemplateGalleryState {
   readonly retry: () => void;
 }
 
-const SLOT_NOUNS = { image: ['photo', 'photos'], video: ['video', 'videos'] } as const;
-
 /** "2 photos", "1 photo + 1 video"... */
 const mediaSummary = (template: TemplateSummaryDto): string => {
-  const counts = new Map<keyof typeof SLOT_NOUNS, number>();
+  const counts = new Map<SlotMediaKind, number>();
   for (const slot of template.mediaSlots) {
     counts.set(slot.kind, (counts.get(slot.kind) ?? 0) + (slot.multiple ? slot.multiple.max : 1));
   }
-  return [...counts].map(([kind, count]) => `${count} ${SLOT_NOUNS[kind][count === 1 ? 0 : 1]}`).join(' + ');
+  return [...counts].map(([kind, count]) => slotKindCount(kind, count)).join(' + ');
 };
 
 export const useTemplateGallery = (): TemplateGalleryState => {

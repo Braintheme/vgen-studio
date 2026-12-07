@@ -1,6 +1,7 @@
 import {
   isSlotOff,
   isSlotRequired,
+  slotAccepts,
   type MediaAssetDto,
   type MediaInfo,
   type MediaWarning,
@@ -81,7 +82,7 @@ export const useMediaSlots = (
     template.mediaSlots.flatMap((slot) =>
       idsOf(media.value[slot.key]).filter((id) => {
         const asset = assets.value.get(id);
-        return asset !== undefined && asset.kind !== slot.kind;
+        return asset !== undefined && !slotAccepts(slot.kind, asset.kind);
       }),
     ),
   );

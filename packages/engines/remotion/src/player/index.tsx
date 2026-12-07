@@ -11,9 +11,13 @@ export const remotionPlayerAdapter: PlayerAdapter<HTMLElement> = {
     const root = createRoot(container);
     const listeners = new Set<(state: PlayerState) => void>();
     let player: PlayerRef | null = null;
+    // A seek asked for before the player is up (e.g. right after mount) waits for it.
+    let pendingSeek: number | null = null;
     // Stable callbacks: the player effect must not re-run on every input update.
     const onReady = (ready: PlayerRef): void => {
       player = ready;
+      if (pendingSeek !== null) ready.seekTo(pendingSeek);
+      pendingSeek = null;
     };
     const onState = (state: PlayerState): void => {
       listeners.forEach((listener) => {
@@ -29,7 +33,10 @@ export const remotionPlayerAdapter: PlayerAdapter<HTMLElement> = {
       update: render,
       play: () => player?.play(),
       pause: () => player?.pause(),
-      seekTo: (frame) => player?.seekTo(frame),
+      seekTo: (frame) => {
+        if (player) player.seekTo(frame);
+        else pendingSeek = frame;
+      },
       subscribe: (listener) => {
         listeners.add(listener);
         return () => {

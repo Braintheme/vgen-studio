@@ -35,6 +35,7 @@ export const PROJECT_SAVE_DEBOUNCE_MS = 700;
 export const ACCEPT_BY_SLOT_KIND = {
   image: UPLOAD_MIME_TYPES.image.join(','),
   video: UPLOAD_MIME_TYPES.video.join(','),
+  visual: [...UPLOAD_MIME_TYPES.image, ...UPLOAD_MIME_TYPES.video].join(','),
 } as const;
 
 export const QUALITY_OPTIONS = [

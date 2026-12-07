@@ -12,6 +12,7 @@ import { z } from 'zod';
 import {
   buildFormSections,
   childPaths,
+  itemFields,
   summarizeFields,
   visibleSections,
   type FieldSpec,
@@ -322,5 +323,43 @@ describe('popover', () => {
       colors: ['#ff0000'],
     });
     expect(summarizeFields(shadow.fields, values)).toEqual({ text: 'Off', colors: [] });
+  });
+});
+
+describe('itemFields', () => {
+  const itemsSchema = z.toJSONSchema(
+    z.object({
+      scenes: z
+        .array(
+          z.object({
+            text: z.string().default('').meta({ title: 'Text', widget: 'textarea' }),
+            durationSec: z.number().min(1).max(10).default(3).meta({ title: 'Duration', forKind: 'image' }),
+            clip: videoRangeField({ label: 'Clip', minSec: 1, maxSec: 10, defaultSec: 4 }).meta({
+              forKind: 'video',
+            }),
+          }),
+        )
+        .default([])
+        .meta({ title: 'Scenes', widget: 'slot-items' }),
+    }),
+    { io: 'input' },
+  ) as Record<string, unknown>;
+
+  it("builds the fields of one entry for the item's kind", () => {
+    const photo = itemFields(itemsSchema, 'scenes', 2, 'image');
+    expect(photo.map((f) => [f.path, f.kind])).toEqual([
+      ['scenes.2.text', 'string'],
+      ['scenes.2.durationSec', 'slider'],
+    ]);
+    expect(photo[0]?.kind === 'string' && photo[0].multiline).toBe(true);
+    expect(itemFields(itemsSchema, 'scenes', 0, 'video').map((f) => f.path)).toEqual([
+      'scenes.0.text',
+      'scenes.0.clip',
+    ]);
+  });
+
+  it('keeps the array itself one custom field', () => {
+    const [section] = buildFormSections(itemsSchema, [{ id: 's', title: 'S', paths: ['scenes'] }]);
+    expect(section?.fields.map((f) => [f.path, f.kind])).toEqual([['scenes', 'custom']]);
   });
 });

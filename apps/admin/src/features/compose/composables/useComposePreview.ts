@@ -1,8 +1,8 @@
 import {
+  slotRangePath,
   valueAtPath,
   type BaseProps,
   type MediaAssetDto,
-  type MediaSlot,
   type MusicTrackDto,
   type PlayerInput,
   type ResolvedAudio,
@@ -30,13 +30,15 @@ const toResolvedImage = (asset: MediaAssetDto): ResolvedImage => ({
   height: asset.height ?? 0,
 });
 
-/** The whole video (light proxy), played from the chosen fragment's start. */
+/** The whole video (light proxy), played from the chosen fragment's start (`rangePath`). */
 const toResolvedVideo = (
   asset: MediaAssetDto,
-  slot: MediaSlot,
+  rangePath: string | undefined,
   settings: TemplateSettings,
 ): ResolvedVideo => {
-  const range = (slot.range ? valueAtPath(settings, slot.range) : null) as { startSec?: unknown } | null;
+  const range = (rangePath === undefined ? null : valueAtPath(settings, rangePath)) as {
+    startSec?: unknown;
+  } | null;
   return {
     kind: 'video',
     src: asset.video?.proxyUrl ?? asset.url,
@@ -72,17 +74,19 @@ export const useComposePreview = ({
     const props: BaseProps = { ...settings.value, media: media.value };
     const resolvedMedia: Record<string, ResolvedMedia[string]> = {};
     for (const slot of template.mediaSlots) {
-      const resolve = (id: string): ResolvedMediaItem | null => {
+      const resolve = (id: string, index: number): ResolvedMediaItem | null => {
         const asset = assets.value.get(id);
         if (!asset) return null;
-        return slot.kind === 'video' ? toResolvedVideo(asset, slot, settings.value) : toResolvedImage(asset);
+        return asset.kind === 'video'
+          ? toResolvedVideo(asset, slotRangePath(slot, index), settings.value)
+          : toResolvedImage(asset);
       };
       const value = media.value[slot.key];
       if (slot.multiple) {
         const ids = typeof value === 'string' ? [value] : [...(value ?? [])];
         resolvedMedia[slot.key] = ids.map(resolve).filter((item): item is ResolvedMediaItem => item !== null);
       } else {
-        resolvedMedia[slot.key] = typeof value === 'string' ? resolve(value) : null;
+        resolvedMedia[slot.key] = typeof value === 'string' ? resolve(value, 0) : null;
       }
     }
     const sounds: Record<string, ResolvedAudio> = {};

@@ -2,6 +2,7 @@ import type {
   CreatePreviewRequest,
   MediaLibraryQuery,
   MediaMonthsQuery,
+  PixabaySearchQuery,
   ProjectDaysQuery,
   ProjectListQuery,
   ProjectSelectableQuery,
@@ -63,6 +64,13 @@ export const queryKeys = {
   previews: {
     all: ['previews'] as const,
     frame: (request: CreatePreviewRequest) => [...queryKeys.previews.all, request] as const,
+  },
+  settings: {
+    pixabay: ['settings', 'pixabay'] as const,
+  },
+  pixabay: {
+    all: ['pixabay'] as const,
+    search: (query: PixabaySearchQuery) => [...queryKeys.pixabay.all, 'search', query] as const,
   },
   presets: {
     all: ['presets'] as const,

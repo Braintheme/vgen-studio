@@ -192,6 +192,28 @@ export class MediaRepository {
       .execute();
   }
 
+  /** Merges keys into `meta` in SQL (the other keys stay as they are). */
+  async mergeMeta(id: string, patch: Readonly<Record<string, unknown>>): Promise<void> {
+    await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ meta: () => `meta || :patch::jsonb` })
+      .where('id = :id', { id })
+      .setParameters({ patch: JSON.stringify(patch) })
+      .execute();
+  }
+
+  /** Uploads imported from a stock service (`meta.source`), by their id there. */
+  findBySource(provider: string, sourceIds: readonly string[]): Promise<MediaAssetEntity[]> {
+    if (sourceIds.length === 0) return Promise.resolve([]);
+    return this.repository
+      .createQueryBuilder('asset')
+      .where(`asset.role = 'upload'`)
+      .andWhere(`asset.meta -> 'source' ->> 'provider' = :provider`, { provider })
+      .andWhere(`asset.meta -> 'source' ->> 'id' IN (:...sourceIds)`, { sourceIds: [...sourceIds] })
+      .getMany();
+  }
+
   async delete(id: string): Promise<void> {
     await this.repository.delete({ id });
   }

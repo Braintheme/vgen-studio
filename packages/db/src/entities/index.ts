@@ -1,3 +1,4 @@
+import { AppSettingEntity } from './app-setting.entity.js';
 import { MediaAssetEntity } from './media-asset.entity.js';
 import { MediaGroupEntity, MediaGroupItemEntity } from './media-group.entity.js';
 import { MusicTrackEntity } from './music-track.entity.js';
@@ -5,6 +6,7 @@ import { ProjectEntity } from './project.entity.js';
 import { RenderJobEntity } from './render-job.entity.js';
 import { StylePresetEntity } from './style-preset.entity.js';
 
+export * from './app-setting.entity.js';
 export * from './media-asset.entity.js';
 export * from './media-group.entity.js';
 export * from './music-track.entity.js';
@@ -20,4 +22,5 @@ export const ENTITIES = [
   StylePresetEntity,
   ProjectEntity,
   RenderJobEntity,
+  AppSettingEntity,
 ];

@@ -6,6 +6,7 @@ import {
   extractPresetProps,
   resolveTemplateDefaults,
   sanitizeMediaRefs,
+  slotAccepts,
   type ApiErrorDetail,
   type CreateProjectRequest,
   type CreateProjectRequestSchema,
@@ -289,7 +290,7 @@ export class ProjectsService {
       for (const id of idsOf(value)) {
         const asset = assets.get(id);
         if (!asset) details.push({ path: `media.${slot.key}`, message: `Media "${id}" not found` });
-        else if (asset.kind !== slot.kind) {
+        else if (!slotAccepts(slot.kind, asset.kind)) {
           details.push({
             path: `media.${slot.key}`,
             message: `"${asset.originalName}" is ${asset.kind}, the slot takes ${slot.kind}`,

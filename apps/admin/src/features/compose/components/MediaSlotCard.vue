@@ -57,7 +57,7 @@ const uploading = computed(() => props.mediaSlot.uploadProgress !== null);
         />
       </FileDropzone>
       <span
-        v-if="preview && mediaSlot.kind === 'video' && preview.durationSec !== null"
+        v-if="preview && preview.kind === 'video' && preview.durationSec !== null"
         class="absolute bottom-2 left-2 rounded bg-background/85 px-1.5 text-xs tabular-nums"
       >
         {{ formatDuration(preview.durationSec) }}

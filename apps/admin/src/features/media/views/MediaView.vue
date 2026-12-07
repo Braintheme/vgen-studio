@@ -3,16 +3,20 @@ import DataTablePagination from '@/components/common/DataTablePagination.vue';
 import ErrorState from '@/components/common/ErrorState.vue';
 import MediaLibraryGrid from '@/components/common/MediaLibraryGrid.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
+import PixabayBrowser from '@/components/common/PixabayBrowser.vue';
+import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/format';
 import MediaCleanupDialog from '@/features/media/components/MediaCleanupDialog.vue';
 import MediaGroupHeader from '@/features/media/components/MediaGroupHeader.vue';
 import MediaGroupsGrid from '@/features/media/components/MediaGroupsGrid.vue';
 import MediaLibraryToolbar from '@/features/media/components/MediaLibraryToolbar.vue';
+import MediaPixabayDialog from '@/features/media/components/MediaPixabayDialog.vue';
 import MediaSelectionBar from '@/features/media/components/MediaSelectionBar.vue';
 import MediaUploadButton from '@/features/media/components/MediaUploadButton.vue';
 import { useMediaCleanup } from '@/features/media/composables/useMediaCleanup';
 import { useMediaGroups } from '@/features/media/composables/useMediaGroups';
 import { useMediaLibrary } from '@/features/media/composables/useMediaLibrary';
+import { useMediaPixabay } from '@/features/media/composables/useMediaPixabay';
 import { useMediaUpload } from '@/features/media/composables/useMediaUpload';
 
 const library = useMediaLibrary();
@@ -43,6 +47,8 @@ const {
 } = groups;
 const uploader = useMediaUpload(library);
 const { progress: uploadProgress } = uploader;
+const pixabay = useMediaPixabay();
+const { browser: stock } = pixabay;
 </script>
 
 <template>
@@ -51,6 +57,7 @@ const { progress: uploadProgress } = uploader;
     description="Every uploaded photo and video. Group files (e.g. a preset's settings screenshots) to add them to a project in one go."
   >
     <template #actions>
+      <Button variant="outline" @click="pixabay.open.value = true">Pixabay</Button>
       <MediaUploadButton :progress="uploadProgress" @files="uploader.upload" />
     </template>
   </PageHeader>
@@ -127,4 +134,21 @@ const { progress: uploadProgress } = uploader;
     @check="cleanup.checkCleanup"
     @confirm="cleanup.runCleanup"
   />
+
+  <MediaPixabayDialog v-model:open="pixabay.open.value">
+    <PixabayBrowser
+      v-model:type="stock.type.value"
+      v-model:search="stock.search.value"
+      v-model:orientation="stock.orientation.value"
+      v-model:page="stock.page.value"
+      :configured="stock.configured.value"
+      :types="stock.types.value"
+      :tiles="stock.tiles.value"
+      :loading="stock.loading.value"
+      :error="stock.error.value?.message ?? null"
+      :total="stock.total.value"
+      :page-count="stock.pageCount.value"
+      @activate="pixabay.importTile"
+    />
+  </MediaPixabayDialog>
 </template>

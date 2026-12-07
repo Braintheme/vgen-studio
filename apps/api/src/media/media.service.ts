@@ -13,6 +13,7 @@ import type {
   MediaMonthsQuery,
   MediaLibraryPage,
   MediaLibraryQuery,
+  MediaSourceDto,
 } from '@vgen/shared';
 import { storageKeys, type StorageService } from '@vgen/storage';
 import { QueryFailedError } from 'typeorm';
@@ -77,6 +78,31 @@ export class MediaService {
   /** Imports a local file (seeding); unlike uploads, the source file is kept. */
   async importLocalFile(file: IncomingFile): Promise<MediaAssetDto> {
     return toMediaDto(await this.ingest.ingest(file));
+  }
+
+  /**
+   * Adds a file downloaded from a stock service to the library, with where it came from
+   * (`MediaAssetDto.source`). The caller removes the temp file.
+   */
+  async importFromSource(file: IncomingFile, source: MediaSourceDto): Promise<MediaAssetDto> {
+    const asset = await this.ingest.ingest(file);
+    await this.repository.mergeMeta(asset.id, { source });
+    asset.meta = { ...asset.meta, source };
+    return toMediaDto(asset);
+  }
+
+  /** Library files imported from a provider, by their id there. */
+  async findBySource(
+    provider: MediaSourceDto['provider'],
+    sourceIds: readonly string[],
+  ): Promise<ReadonlyMap<string, MediaAssetDto>> {
+    const assets = await this.repository.findBySource(provider, sourceIds);
+    return new Map(
+      assets.flatMap((asset) => {
+        const dto = toMediaDto(asset);
+        return dto.source ? [[dto.source.id, dto] as const] : [];
+      }),
+    );
   }
 
   async get(id: string): Promise<MediaAssetDto> {

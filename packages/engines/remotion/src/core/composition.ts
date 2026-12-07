@@ -71,6 +71,15 @@ export const imageAssets = (media: ResolvedMedia, key: string): readonly Resolve
   );
 };
 
+/** The files of a list slot, photos and videos in order (a `visual` slot's scenes). */
+export const mediaItems = (media: ResolvedMedia, key: string): readonly ResolvedMediaItem[] => {
+  const value = media[key];
+  if (!value || !Array.isArray(value)) {
+    return [];
+  }
+  return value as readonly ResolvedMediaItem[];
+};
+
 /** Neutral stand-in for media that has not been uploaded yet (live preview). */
 export const placeholderImage = (label: string, from = '#2a2d36', to = '#14161c'): string =>
   `data:image/svg+xml;utf8,${encodeURIComponent(

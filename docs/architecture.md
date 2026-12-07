@@ -104,6 +104,10 @@ hashes everything that affects the frame and either returns the cached JPEG or e
 high-priority `preview` job on the engine's queue and waits for it (60 s timeout → 503
 `WORKER_UNAVAILABLE`). The worker reuses the same asset preparation and calls `engine.renderStill`.
 
+**Safe zones**: a switch under every preview (kept in the browser) draws where social apps'
+buttons and captions cover the frame, for every format (`safeZoneInsets` in `@vgen/shared`, the
+same numbers `computeLayout` gives compositions).
+
 ## Remotion engine internals
 
 Templates are compositions of shared, data-driven blocks in `packages/engines/remotion/src/core`:
@@ -113,7 +117,9 @@ virtual camera, `PhotoCard`, `VideoPlane`, `ScreenshotPanel`, `InstantCard`, `Pa
 `ParticleBurst`, `Ripple`, labels, overlays), a photo `palette/` (read in the composition, so the preview and
 the render agree),
 animated backgrounds (`backgrounds/` registry), typography, sound cues, before/after `pairs/`
-helpers, `SeamedSection` (sections whose seams are centered on their boundaries, so cut-style
+helpers, text layers and scene lists (`text-layers/`, `scene-list/`: per-scene text placed in
+frame percentages, `*accent*` runs, plates, outline, shadow; crossfaded scenes of photos and clips),
+`SeamedSection` (sections whose seams are centered on their boundaries, so cut-style
 transitions lose no content) and a `SceneRenderer` that turns effect descriptions (plain data)
 into DOM. Everything that moves is
 placed with transforms only (`placement.ts`): headless Chrome snaps layout positions and glyphs to
@@ -167,6 +173,20 @@ deleting a group keeps its files, deleting a file drops it from its groups). Fil
 natural name order. The media dialog of a list slot (e.g. `preset-reel`'s settings screenshots)
 offers the groups: one click selects a whole group. Files in a group count as used (kept by
 "Clean up unused"); the library can be filtered by group (`GET /media?groupId=`).
+
+**Pixabay** (`/pixabay`, the media dialog's "Pixabay" tab and the Media page): search free stock
+photos and videos, preview a video (its lightest rendition, streamed through the API), import into
+the library (once per Pixabay item: a repeat returns the same file; photos come at Pixabay's
+largest size open to API keys, ~1280 px). Search responses are cached in Redis for 24 h. The API
+key is set on the **Settings** page (`/settings/pixabay`: checked with Pixabay before it is saved;
+only its last characters are ever sent back).
+
+## App settings
+
+Global settings (today: the Pixabay key) are `app_setting` rows, one JSON value per group
+(`SettingsStore`), read through Redis (every Pixabay request reads the key from Redis, not
+Postgres) and validated with the group's zod schema on read. Writes go to Postgres and drop the
+cached copy. Redis is required, like for the queues.
 
 ## Projects
 

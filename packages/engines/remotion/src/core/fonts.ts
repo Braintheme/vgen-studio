@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cancelRender, continueRender, delayRender } from 'remotion';
-import type { FontId } from '@vgen/shared';
+import type { AnyFontId } from '@vgen/shared';
 import antonLatin from '@fontsource/anton/files/anton-latin-400-normal.woff2';
 import antonLatinExt from '@fontsource/anton/files/anton-latin-ext-400-normal.woff2';
 import bebasLatin from '@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2';
@@ -31,73 +31,22 @@ import playfairLatinExt from '@fontsource-variable/playfair-display/files/playfa
 import unboundedLatin from '@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2';
 import unboundedLatinExt from '@fontsource-variable/unbounded/files/unbounded-latin-ext-wght-normal.woff2';
 
-// Unicode ranges as published by Fontsource for its latin / latin-ext subsets.
-const LATIN =
-  'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD';
-const LATIN_EXT =
-  'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF';
+import { EXTRA_FONT_SOURCES, EXTRA_WIDTH_FACTORS } from './fonts-extra.js';
+import { LATIN, LATIN_EXT, singleFont, variableFont, type FontSource } from './font-files.js';
 
-interface FontFile {
-  readonly url: string;
-  readonly unicodeRange: string;
-  /** Real italic face; without one, `font-style: italic` is synthesized by the browser. */
-  readonly style?: 'italic';
-}
-
-interface FontSource {
-  /** Internal family name; prefixed so system fonts can never shadow it. */
-  readonly family: string;
-  readonly weight: string;
-  readonly fallback: string;
-  readonly files: readonly FontFile[];
-}
-
-const variable = (
-  family: string,
-  latin: string,
-  latinExt: string,
-  fallback = 'sans-serif',
-  italic?: { readonly latin: string; readonly latinExt: string },
-): FontSource => ({
-  family,
-  weight: '100 900',
-  fallback,
-  files: [
-    { url: latin, unicodeRange: LATIN },
-    { url: latinExt, unicodeRange: LATIN_EXT },
-    ...(italic
-      ? [
-          { url: italic.latin, unicodeRange: LATIN, style: 'italic' as const },
-          { url: italic.latinExt, unicodeRange: LATIN_EXT, style: 'italic' as const },
-        ]
-      : []),
-  ],
-});
-
-/** A font with one regular face (latin + latin-ext). */
-const single = (family: string, latin: string, latinExt: string, fallback = 'sans-serif'): FontSource => ({
-  family,
-  weight: '400',
-  fallback,
-  files: [
-    { url: latin, unicodeRange: LATIN },
-    { url: latinExt, unicodeRange: LATIN_EXT },
-  ],
-});
-
-const FONT_SOURCES: Record<FontId, FontSource> = {
-  inter: variable('vgen-inter', interLatin, interLatinExt, 'sans-serif', {
+const FONT_SOURCES: Record<AnyFontId, FontSource> = {
+  inter: variableFont('vgen-inter', interLatin, interLatinExt, 'sans-serif', {
     latin: interLatinItalic,
     latinExt: interLatinExtItalic,
   }),
-  manrope: variable('vgen-manrope', manropeLatin, manropeLatinExt),
-  montserrat: variable('vgen-montserrat', montserratLatin, montserratLatinExt, 'sans-serif', {
+  manrope: variableFont('vgen-manrope', manropeLatin, manropeLatinExt),
+  montserrat: variableFont('vgen-montserrat', montserratLatin, montserratLatinExt, 'sans-serif', {
     latin: montserratLatinItalic,
     latinExt: montserratLatinExtItalic,
   }),
-  'playfair-display': variable('vgen-playfair-display', playfairLatin, playfairLatinExt, 'serif'),
-  unbounded: variable('vgen-unbounded', unboundedLatin, unboundedLatinExt),
-  oswald: variable('vgen-oswald', oswaldLatin, oswaldLatinExt),
+  'playfair-display': variableFont('vgen-playfair-display', playfairLatin, playfairLatinExt, 'serif'),
+  unbounded: variableFont('vgen-unbounded', unboundedLatin, unboundedLatinExt),
+  oswald: variableFont('vgen-oswald', oswaldLatin, oswaldLatinExt),
   'bebas-neue': {
     family: 'vgen-bebas-neue',
     weight: '400',
@@ -107,8 +56,8 @@ const FONT_SOURCES: Record<FontId, FontSource> = {
       { url: bebasLatinExt, unicodeRange: LATIN_EXT },
     ],
   },
-  anton: single('vgen-anton', antonLatin, antonLatinExt),
-  'league-gothic': single('vgen-league-gothic', leagueGothicLatin, leagueGothicLatinExt),
+  anton: singleFont('vgen-anton', antonLatin, antonLatinExt),
+  'league-gothic': singleFont('vgen-league-gothic', leagueGothicLatin, leagueGothicLatinExt),
   courgette: {
     family: 'vgen-courgette',
     weight: '400',
@@ -118,14 +67,15 @@ const FONT_SOURCES: Record<FontId, FontSource> = {
       { url: courgetteLatinExt, unicodeRange: LATIN_EXT },
     ],
   },
-  'jetbrains-mono': variable('vgen-jetbrains-mono', jetbrainsLatin, jetbrainsLatinExt, 'monospace', {
+  'jetbrains-mono': variableFont('vgen-jetbrains-mono', jetbrainsLatin, jetbrainsLatinExt, 'monospace', {
     latin: jetbrainsLatinItalic,
     latinExt: jetbrainsLatinExtItalic,
   }),
+  ...EXTRA_FONT_SOURCES,
 };
 
 /** Average glyph advance in `em` for mixed-case Latin text; used to fit text to a width. */
-const WIDTH_FACTORS: Record<FontId, number> = {
+const WIDTH_FACTORS: Record<AnyFontId, number> = {
   inter: 0.6,
   manrope: 0.62,
   montserrat: 0.68,
@@ -137,6 +87,7 @@ const WIDTH_FACTORS: Record<FontId, number> = {
   anton: 0.5,
   'league-gothic': 0.36,
   'jetbrains-mono': 0.6,
+  ...EXTRA_WIDTH_FACTORS,
 };
 
 /**
@@ -145,7 +96,7 @@ const WIDTH_FACTORS: Record<FontId, number> = {
  */
 export const fitFontSize = (
   text: string,
-  font: FontId,
+  font: AnyFontId,
   maxWidth: number,
   max: number,
   min = max * 0.45,
@@ -156,14 +107,14 @@ export const fitFontSize = (
 };
 
 /** CSS `font-family` value for a font id. */
-export const fontFamily = (id: FontId): string => {
+export const fontFamily = (id: AnyFontId): string => {
   const source = FONT_SOURCES[id];
   return `'${source.family}', ${source.fallback}`;
 };
 
-const loading = new Map<FontId, Promise<void>>();
+const loading = new Map<AnyFontId, Promise<void>>();
 
-export const loadFont = (id: FontId): Promise<void> => {
+export const loadFont = (id: AnyFontId): Promise<void> => {
   const existing = loading.get(id);
   if (existing) {
     return existing;
@@ -172,7 +123,7 @@ export const loadFont = (id: FontId): Promise<void> => {
   const promise = Promise.all(
     source.files.map(async (file) => {
       const face = new FontFace(source.family, `url(${file.url}) format('woff2')`, {
-        weight: source.weight,
+        weight: file.weight ?? source.weight,
         unicodeRange: file.unicodeRange,
         display: 'block',
         ...(file.style ? { style: file.style } : {}),
@@ -190,14 +141,15 @@ export const loadFont = (id: FontId): Promise<void> => {
  * font changes load in the background without blocking. Returns whether these fonts are
  * loaded (e.g. before measuring text).
  */
-export const useFonts = (ids: readonly FontId[]): boolean => {
+export const useFonts = (ids: readonly AnyFontId[]): boolean => {
   const key = [...new Set(ids)].sort().join(',');
   const [initial] = useState(() => ({ handle: delayRender(`Loading fonts: ${key}`), released: false }));
   // Which font set finished loading: a font switch in the player is "not loaded" until it is.
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
   useEffect(() => {
-    const fonts = key.split(',') as FontId[];
+    // No fonts (e.g. a scene without text) is an empty key, not one empty id.
+    const fonts = key === '' ? [] : (key.split(',') as AnyFontId[]);
     Promise.all(fonts.map(loadFont))
       .then(() => {
         setLoadedKey(key);

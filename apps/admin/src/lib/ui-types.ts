@@ -44,3 +44,24 @@ export interface MediaTileView {
   /** Shown but not selectable (e.g. a video in a photo slot's dialog). */
   readonly disabledReason?: string;
 }
+
+/** One Pixabay photo or video in a search (the media dialog's Pixabay tab, the Media page). */
+export interface PixabayTileView {
+  /** `photo-123` / `video-123`. */
+  readonly key: string;
+  readonly id: number;
+  readonly type: 'photo' | 'video';
+  readonly thumbUrl: string;
+  /** Videos: a small clip played on hover. */
+  readonly previewUrl: string | null;
+  readonly sizeLabel: string;
+  readonly durationLabel: string | null;
+  readonly author: string;
+  readonly pageUrl: string;
+  readonly tags: string;
+  /** In the library already (imported before). */
+  readonly imported: boolean;
+  readonly importing: boolean;
+  /** Picked in the media dialog. */
+  readonly selected: boolean;
+}

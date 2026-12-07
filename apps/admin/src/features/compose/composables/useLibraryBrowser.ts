@@ -48,7 +48,8 @@ export interface LibraryBrowserState {
  * "Load more", after which the next pages load on scroll.
  */
 export const useLibraryBrowser = (
-  kind: () => 'image' | 'video',
+  /** The filter to start from (`all` for a slot of photos and videos). */
+  kind: () => PickerKindFilter,
   enabled: Readonly<Ref<boolean>>,
 ): LibraryBrowserState => {
   const search = ref('');

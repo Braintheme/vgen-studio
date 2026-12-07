@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import SchemaForm from '@/components/schema-form/SchemaForm.vue';
 import type { FormSectionSpec } from '@/lib/schema-form';
-import type { MusicWidgetsView, VideoRangeSource } from '@/features/compose/types';
+import type { MusicWidgetsView, SlotItemsView, VideoRangeSource } from '@/features/compose/types';
 import ColorWheelsField from './ColorWheelsField.vue';
 import MusicNoticeAlert from './MusicNoticeAlert.vue';
 import MusicRegionField from './MusicRegionField.vue';
 import MusicTrackField from './MusicTrackField.vue';
+import SlotItemsField from './SlotItemsField.vue';
 import SoundEffectField from './SoundEffectField.vue';
 import VideoRangeField from './VideoRangeField.vue';
 
@@ -15,12 +16,26 @@ defineProps<{
   music: MusicWidgetsView;
   /** The video each `video-range` field trims, by field path. */
   videoSources: Readonly<Record<string, VideoRangeSource | null>>;
+  /** Files of list slots with item settings, by the path of their settings array. */
+  slotItems: Readonly<Record<string, SlotItemsView>>;
+  /** The item being edited per settings array (highlighted), if any. */
+  activeItems?: Readonly<Record<string, number>>;
+}>();
+
+const emit = defineEmits<{
+  /** An item of a list slot was picked in its settings (e.g. to show that scene). */
+  selectItem: [field: string, index: number];
 }>();
 
 const trackId = defineModel<string | null>('trackId', { required: true });
 const startSec = defineModel<number>('startSec', { required: true });
 /** Ids of the folded form sections. */
 const collapsed = defineModel<readonly string[]>('collapsed', { required: true });
+
+defineSlots<{
+  /** The text inspector of templates with text layers (`text-style` widget). */
+  'text-style'?: () => unknown;
+}>();
 </script>
 
 <template>
@@ -37,6 +52,18 @@ const collapsed = defineModel<readonly string[]>('collapsed', { required: true }
     </template>
     <template #widget:video-range="{ field }">
       <VideoRangeField :field="field" :source="videoSources[field.path] ?? null" />
+    </template>
+    <template #widget:slot-items="{ field }">
+      <SlotItemsField
+        :field="field"
+        :view="slotItems[field.path] ?? null"
+        :video-sources="videoSources"
+        :active-index="activeItems?.[field.path] ?? null"
+        @select="(index) => emit('selectItem', field.path, index)"
+      />
+    </template>
+    <template #widget:text-style>
+      <slot name="text-style" />
     </template>
     <template #widget:color-wheels="{ field }">
       <ColorWheelsField :field="field" />

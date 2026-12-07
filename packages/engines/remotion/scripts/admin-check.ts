@@ -30,7 +30,7 @@ const { values } = parseArgs({
   },
 });
 const PORT = 9333;
-const MAIN_PAGES = ['/templates', '/projects', '/renders', '/media', '/music', '/presets'];
+const MAIN_PAGES = ['/templates', '/projects', '/renders', '/media', '/music', '/presets', '/settings'];
 
 interface CdpMessage {
   readonly id?: number;

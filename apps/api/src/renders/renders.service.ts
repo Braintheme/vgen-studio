@@ -3,6 +3,7 @@ import type { MediaAssetEntity, RenderJobEntity } from '@vgen/db';
 import {
   buildOutputFileName,
   parseTemplateProps,
+  slotAccepts,
   type StillScale,
   type BaseProps,
   type CreateRenderResponse,
@@ -319,7 +320,7 @@ export class RendersService {
         const info = infos.get(assetId);
         const path = slot.multiple ? `props.media.${slot.key}.${index}` : `props.media.${slot.key}`;
         if (!info) problems.push({ path, message: `Media "${assetId}" not found` });
-        else if (info.kind !== slot.kind)
+        else if (!slotAccepts(slot.kind, info.kind))
           problems.push({ path, message: `Expected ${slot.kind}, got ${info.kind}` });
         return info;
       });
