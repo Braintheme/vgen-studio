@@ -2,9 +2,7 @@
 import { TEXT_LAYER_PATHS, type ProjectDto, type TemplateDefinition, type TextPosition } from '@vgen/shared';
 import { computed } from 'vue';
 import PageHeader from '@/components/common/PageHeader.vue';
-import PixabayBrowser from '@/components/common/PixabayBrowser.vue';
 import ComposeSettingsForm from '@/features/compose/components/ComposeSettingsForm.vue';
-import MediaPickerDialog from '@/features/compose/components/MediaPickerDialog.vue';
 import MediaSlotsPanel from '@/features/compose/components/MediaSlotsPanel.vue';
 import PresetBar from '@/features/compose/components/PresetBar.vue';
 import PreviewPanel from '@/features/compose/components/PreviewPanel.vue';
@@ -13,6 +11,7 @@ import ProjectNeighborsNav from '@/features/compose/components/ProjectNeighborsN
 import TextStage from '@/features/compose/components/TextStage.vue';
 import TextInspector from '@/features/compose/components/text-inspector/TextInspector.vue';
 import { useComposeScreen } from '@/features/compose/composables/useComposeScreen';
+import ComposeMediaPicker from './ComposeMediaPicker.vue';
 
 /**
  * The editor itself, shared by the quick flow (the template's browser draft) and projects.
@@ -157,49 +156,5 @@ const activeItems = computed(() =>
       </PreviewPanel>
     </div>
   </div>
-  <MediaPickerDialog
-    v-model:open="screen.picker.open.value"
-    v-model:tab="screen.picker.tab.value"
-    v-model:page="screen.picker.browser.page.value"
-    v-model:kind="screen.picker.browser.kind.value"
-    v-model:search="screen.picker.browser.search.value"
-    v-model:month="screen.picker.browser.month.value"
-    v-model:orientation="screen.picker.browser.orientation.value"
-    :target="screen.picker.slot.value"
-    :tiles="screen.picker.tiles.value"
-    :months="screen.picker.browser.months.value"
-    :paging="screen.picker.browser.paging.value"
-    :page-count="screen.picker.browser.pageCount.value"
-    :total="screen.picker.browser.total.value"
-    :has-more="screen.picker.browser.hasMore.value"
-    :loading="screen.picker.browser.isLoading.value"
-    :loading-more="screen.picker.browser.isLoadingMore.value"
-    :selected-count="screen.picker.selectedCount.value"
-    :groups="screen.picker.groups.value"
-    :group-note="screen.picker.groupNote.value"
-    :upload-progress="screen.picker.uploadProgress.value"
-    @toggle="screen.picker.toggle"
-    @select-group="screen.picker.selectGroup"
-    @load-more="screen.picker.browser.loadMore"
-    @to-latest="screen.picker.browser.toLatest"
-    @upload="screen.picker.upload"
-    @confirm="screen.picker.confirm"
-  >
-    <template #pixabay>
-      <PixabayBrowser
-        v-model:type="screen.picker.pixabay.type.value"
-        v-model:search="screen.picker.pixabay.search.value"
-        v-model:orientation="screen.picker.pixabay.orientation.value"
-        v-model:page="screen.picker.pixabay.page.value"
-        :configured="screen.picker.pixabay.configured.value"
-        :types="screen.picker.pixabay.types.value"
-        :tiles="screen.picker.pixabay.tiles.value"
-        :loading="screen.picker.pixabay.loading.value"
-        :error="screen.picker.pixabay.error.value?.message ?? null"
-        :total="screen.picker.pixabay.total.value"
-        :page-count="screen.picker.pixabay.pageCount.value"
-        @activate="screen.picker.pickPixabay"
-      />
-    </template>
-  </MediaPickerDialog>
+  <ComposeMediaPicker :picker="screen.picker" />
 </template>

@@ -4,14 +4,15 @@ import { computed, useTemplateRef } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { pageWindow } from '@/lib/page-window';
-import type { LibraryPaging } from '@/features/compose/types';
+import type { ListPagingMode } from '@/lib/ui-types';
 
 /**
- * Under the library grid: numbered pages and "Load more". After "Load more" the pages go away
- * and the next files load by themselves when the end of the list scrolls into view.
+ * Under a grid of files (the library, a stock search): numbered pages and "Load more". After
+ * "Load more" the pages go away and the next files load by themselves when the end of the list
+ * scrolls into view.
  */
 const props = defineProps<{
-  paging: LibraryPaging;
+  paging: ListPagingMode;
   pageCount: number;
   hasMore: boolean;
   loadingMore: boolean;
@@ -43,7 +44,7 @@ useIntersectionObserver(
     <nav
       v-if="paging === 'pages' && pageCount > 1"
       class="flex flex-wrap items-center justify-center gap-1"
-      aria-label="Library pages"
+      aria-label="Pages"
     >
       <template v-for="(entry, index) in pages" :key="entry ?? `gap-${index}`">
         <span v-if="entry === null" class="px-1 text-muted-foreground">…</span>

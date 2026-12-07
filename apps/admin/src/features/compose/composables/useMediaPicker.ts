@@ -3,18 +3,20 @@ import {
   slotFileKinds,
   type MediaAssetDto,
   type MediaKind,
-  type PixabayMediaType,
+  type StockFragment,
+  type StockMediaType,
   type TemplateDefinition,
 } from '@vgen/shared';
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { useDraftMediaUsage } from '@/composables/useDraftMediaUsage';
 import { useNotify } from '@/composables/useNotify';
-import { usePixabayBrowser, type PixabayBrowserState } from '@/composables/usePixabayBrowser';
+import { useStockBrowser, type StockBrowserState } from '@/composables/useStockBrowser';
 import { SLOT_KIND_NOUNS } from '@/lib/media-kinds';
 import { toMediaTiles } from '@/lib/media-library';
 import { orderByName, pairOf } from '@/lib/media-pairs';
 import { rangeSelect } from '@/lib/range-select';
-import type { MediaTileView, PixabayTileView } from '@/lib/ui-types';
+import { DEFAULT_STOCK_PROVIDER, isStockProvider } from '@/lib/stock';
+import type { MediaTileView, StockTileView } from '@/lib/ui-types';
 import { useUploadMediaMutation } from '@/queries/media';
 import { useMediaGroupsQuery } from '@/queries/media-groups';
 import type { DraftMedia } from '@/stores/compose-draft';
@@ -28,10 +30,12 @@ export interface MediaPickerState {
   readonly tab: Ref<PickerTab>;
   /** Filters, pages and "Load more" of the library tab. */
   readonly browser: LibraryBrowserState;
-  /** The Pixabay tab: search in the slot's kinds. */
-  readonly pixabay: PixabayBrowserState;
-  /** Picks a Pixabay result (imported into the library first, then selected like a library file). */
-  readonly pickPixabay: (tile: PixabayTileView) => Promise<void>;
+  /** The stock tab on screen (Pixabay, …): search in the slot's kinds. */
+  readonly stock: StockBrowserState;
+  /** Imports a stock result (or a part of a video) and selects it like a library file. */
+  readonly addStock: (tile: StockTileView, fragment?: StockFragment) => Promise<void>;
+  /** Selects or unselects a stock result that is in the library already. */
+  readonly toggleStock: (tile: StockTileView) => void;
   /** Tiles on screen (with the selection). */
   readonly tiles: ComputedRef<readonly MediaTileView[]>;
   readonly selectedCount: ComputedRef<number>;
@@ -82,14 +86,23 @@ export const useMediaPicker = (
   watch(browser.items, (items) => {
     items.forEach((item) => names.set(item.id, item.originalName));
   });
-  const pixabay = usePixabayBrowser({
+  const stock = useStockBrowser({
+    provider: () => (isStockProvider(tab.value) ? tab.value : DEFAULT_STOCK_PROVIDER),
     types: () =>
-      slotFileKinds(slot.value?.kind ?? 'image').map((kind): PixabayMediaType =>
+      slotFileKinds(slot.value?.kind ?? 'image').map((kind): StockMediaType =>
         kind === 'image' ? 'photo' : 'video',
       ),
-    enabled: () => open.value && tab.value === 'pixabay',
+    enabled: () => open.value && isStockProvider(tab.value),
     selected: () => selected.value,
   });
+  /** Selects a file, or unselects it when it is selected. */
+  const flip = (id: string): void => {
+    if (selected.value.includes(id)) {
+      selected.value = selected.value.filter((selectedId) => selectedId !== id);
+    } else {
+      select([id]);
+    }
+  };
   const uploadMutation = useUploadMediaMutation();
   const uploadProgress = ref<number | null>(null);
   /** Adds ids to the selection, as many as the slot takes (one slot: the last one wins). */
@@ -123,16 +136,16 @@ export const useMediaPicker = (
         otherKind(tile.kind) ? { ...tile, disabledReason: reason } : tile,
       );
     }),
-    pixabay,
-    pickPixabay: async (tile) => {
-      const id = await pixabay.assetOf(tile);
+    stock,
+    addStock: async (tile, fragment) => {
+      const id = await stock.add(tile, fragment);
       if (!id) return;
-      names.set(id, `pixabay-${String(tile.id)}`);
-      if (selected.value.includes(id)) {
-        selected.value = selected.value.filter((selectedId) => selectedId !== id);
-      } else {
-        select([id]);
-      }
+      names.set(id, `${tile.provider}-${tile.id}`);
+      if (!selected.value.includes(id)) select([id]);
+      if (fragment) notify.success('Part added and selected', `${tile.tags} · by ${tile.author}`);
+    },
+    toggleStock: (tile) => {
+      if (tile.assetId) flip(tile.assetId);
     },
     selectedCount: computed(() => selected.value.length),
     uploadProgress,

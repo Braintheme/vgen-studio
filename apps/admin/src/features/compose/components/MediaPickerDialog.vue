@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { MediaOrientation } from '@vgen/shared';
+import type { MediaOrientation, StockProviderId } from '@vgen/shared';
 import { ArrowUp } from '@lucide/vue';
 import { computed, useTemplateRef } from 'vue';
 import FileDropzone from '@/components/common/FileDropzone.vue';
+import ListPaging from '@/components/common/ListPaging.vue';
 import MediaLibraryGrid from '@/components/common/MediaLibraryGrid.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,10 +16,10 @@ import {
 } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { SLOT_KIND_NOUNS } from '@/lib/media-kinds';
-import type { MediaTileView } from '@/lib/ui-types';
+import { isStockProvider, STOCK_SOURCES } from '@/lib/stock';
+import type { ListPagingMode, MediaTileView } from '@/lib/ui-types';
 import { ACCEPT_BY_SLOT_KIND } from '@/features/compose/constants';
 import type {
-  LibraryPaging,
   PickerKindFilter,
   MediaPickerGroup,
   MediaPickerSlot,
@@ -26,7 +27,6 @@ import type {
   PickerTab,
 } from '@/features/compose/types';
 import MediaPickerGroups from './MediaPickerGroups.vue';
-import MediaPickerPaging from './MediaPickerPaging.vue';
 import MediaPickerToolbar from './MediaPickerToolbar.vue';
 
 /** A slot's media dialog, as in WordPress: the library first, "Upload files" next to it. */
@@ -34,7 +34,7 @@ const props = defineProps<{
   target: MediaPickerSlot | null;
   tiles: readonly MediaTileView[];
   months: readonly PickerOption[];
-  paging: LibraryPaging;
+  paging: ListPagingMode;
   pageCount: number;
   total: number;
   hasMore: boolean;
@@ -65,14 +65,14 @@ const month = defineModel<string | null>('month', { required: true });
 const orientation = defineModel<MediaOrientation | null>('orientation', { required: true });
 
 defineSlots<{
-  /** The Pixabay tab's content (search and results), supplied by the screen. */
-  pixabay?: () => unknown;
+  /** A stock tab's content (search and results), supplied by the screen. */
+  stock?: (props: { provider: StockProviderId }) => unknown;
 }>();
 
 const TABS: readonly { readonly id: PickerTab; readonly label: string }[] = [
   { id: 'library', label: 'Media library' },
   { id: 'upload', label: 'Upload files' },
-  { id: 'pixabay', label: 'Pixabay' },
+  ...STOCK_SOURCES.map((source) => ({ id: source.id, label: source.label })),
 ];
 
 /** One file of the slot's kind and several, e.g. `photo` / `photos`. */
@@ -121,8 +121,8 @@ const toLatest = (): void => {
           </button>
         </div>
       </DialogHeader>
-      <div v-if="tab === 'pixabay'" class="min-h-0 flex-1 overflow-y-auto p-6">
-        <slot name="pixabay" />
+      <div v-if="isStockProvider(tab)" class="min-h-0 flex-1 overflow-y-auto p-6">
+        <slot name="stock" :provider="tab" />
       </div>
       <div v-else-if="tab === 'upload'" class="grid flex-1 content-center gap-4 p-6">
         <FileDropzone
@@ -158,7 +158,7 @@ const toLatest = (): void => {
             :empty-title="`No ${nouns[1]} found`"
             @toggle="(id, range) => emit('toggle', id, range)"
           />
-          <MediaPickerPaging
+          <ListPaging
             v-if="tiles.length > 0"
             v-model:page="page"
             :paging="paging"

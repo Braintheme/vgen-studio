@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { PixabayMediaType } from '@vgen/shared';
+import type { StockMediaType } from '@vgen/shared';
 import { Redis } from 'ioredis';
 import { z } from 'zod';
 import { RateLimitedError, UpstreamFailedError, ValidationFailedError } from '../common/errors.js';
 import { REDIS } from '../redis/redis.module.js';
 
-const ENDPOINTS: Readonly<Record<PixabayMediaType, string>> = {
+const ENDPOINTS: Readonly<Record<StockMediaType, string>> = {
   photo: 'https://pixabay.com/api/',
   video: 'https://pixabay.com/api/videos/',
 };
@@ -53,7 +53,7 @@ export const isPixabayFileUrl = (url: URL): boolean =>
   url.protocol === 'https:' && (url.hostname === 'pixabay.com' || url.hostname.endsWith('.pixabay.com'));
 
 /** The cache key leaves the API key out: results are the same for every key. */
-const cacheKeyOf = (type: PixabayMediaType, params: Readonly<Record<string, string>>): string => {
+const cacheKeyOf = (type: StockMediaType, params: Readonly<Record<string, string>>): string => {
   const query = new URLSearchParams(Object.entries(params).sort(([a], [b]) => a.localeCompare(b)));
   return `pixabay:cache:${type}:${createHash('sha1').update(query.toString()).digest('hex')}`;
 };
@@ -66,7 +66,7 @@ const cacheKeyOf = (type: PixabayMediaType, params: Readonly<Record<string, stri
 export class PixabayClient {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
-  async search(apiKey: string, type: PixabayMediaType, params: Readonly<Record<string, string>>) {
+  async search(apiKey: string, type: StockMediaType, params: Readonly<Record<string, string>>) {
     const cacheKey = cacheKeyOf(type, params);
     const cached = await this.redis.get(cacheKey);
     if (cached !== null) {
@@ -85,7 +85,7 @@ export class PixabayClient {
 
   private async request(
     apiKey: string,
-    type: PixabayMediaType,
+    type: StockMediaType,
     params: Readonly<Record<string, string>>,
   ): Promise<PixabayResponse> {
     await this.countRequest();

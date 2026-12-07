@@ -1,4 +1,6 @@
 // UI types shared by components and composables (lowest layer, no Vue imports).
+import type { StockProviderId } from '@vgen/shared';
+
 export type ConfirmTone = 'default' | 'destructive';
 
 export interface SelectOption<T extends string = string> {
@@ -45,22 +47,28 @@ export interface MediaTileView {
   readonly disabledReason?: string;
 }
 
-/** One Pixabay photo or video in a search (the media dialog's Pixabay tab, the Media page). */
-export interface PixabayTileView {
-  /** `photo-123` / `video-123`. */
+/** How a long list of files is shown: numbered pages, or (after "Load more") one growing list. */
+export type ListPagingMode = 'pages' | 'scroll';
+
+/** One stock photo or video in a search (the media dialog's stock tab, the Media page). */
+export interface StockTileView {
+  /** `pixabay:video:123`. */
   readonly key: string;
-  readonly id: number;
+  readonly provider: StockProviderId;
+  readonly id: string;
   readonly type: 'photo' | 'video';
   readonly thumbUrl: string;
-  /** Videos: a small clip played on hover. */
-  readonly previewUrl: string | null;
+  /** Photos: a larger image; videos: a clip the API serves with seeking. */
+  readonly previewUrl: string;
   readonly sizeLabel: string;
+  readonly durationSec: number | null;
   readonly durationLabel: string | null;
   readonly author: string;
   readonly pageUrl: string;
   readonly tags: string;
-  /** In the library already (imported before). */
-  readonly imported: boolean;
+  /** The library file of the whole file (imported before), else null. */
+  readonly assetId: string | null;
+  /** An import of the file (or a part of it) is running. */
   readonly importing: boolean;
   /** Picked in the media dialog. */
   readonly selected: boolean;

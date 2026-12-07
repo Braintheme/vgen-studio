@@ -36,19 +36,6 @@ const emit = defineEmits<{
   accent: [color: string];
 }>();
 
-const scrim = computed({
-  get: () => props.view.scrim,
-  set: (value: number) => {
-    emit('scrim', value);
-  },
-});
-const accent = computed({
-  get: () => props.view.accent,
-  set: (value: string) => {
-    emit('accent', value);
-  },
-});
-
 const isFixed = computed(() => props.view.layerId === 'cta' || props.view.layerId === 'brand');
 </script>
 
@@ -120,7 +107,11 @@ const isFixed = computed(() => props.view.layerId === 'cta' || props.view.layerI
         </Button>
       </div>
       <p class="text-xs text-muted-foreground">For the main text of every scene; blocks follow it.</p>
-      <InspectorColor v-model="accent" label="Accent colour (whole video)" />
+      <InspectorColor
+        :model-value="view.accent"
+        label="Accent colour (whole video)"
+        @update:model-value="(value) => emit('accent', value)"
+      />
     </div>
 
     <div v-if="view.textEditable" class="grid gap-2">
@@ -151,7 +142,14 @@ const isFixed = computed(() => props.view.layerId === 'cta' || props.view.layerI
     <InspectorTypography :look="view.look" @look="(patch) => emit('look', patch)" />
     <InspectorAppearance :look="view.look" @look="(patch) => emit('look', patch)" />
 
-    <InspectorSlider v-model="scrim" label="Darken under the text" :min="0" :max="100" unit="%" />
+    <InspectorSlider
+      :model-value="view.scrim"
+      label="Darken under the text"
+      :min="0"
+      :max="100"
+      unit="%"
+      @update:model-value="(value) => emit('scrim', value)"
+    />
 
     <div v-if="view.sceneCount > 1 && !view.isBlock && !isFixed" class="grid gap-3">
       <label class="flex items-center justify-between gap-3 text-sm">

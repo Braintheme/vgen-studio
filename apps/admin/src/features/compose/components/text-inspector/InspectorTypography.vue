@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { AlignCenter, AlignLeft, AlignRight } from '@lucide/vue';
-import { ALL_FONTS, type AnyFontId, type FontCategory, type TextAlign, type TextLook } from '@vgen/shared';
+import {
+  ALL_FONTS,
+  TEXT_SIZE_RANGE,
+  type AnyFontId,
+  type FontCategory,
+  type TextAlign,
+  type TextLook,
+} from '@vgen/shared';
 import { computed } from 'vue';
 import {
   Select,
@@ -107,7 +114,13 @@ const isAlign = (value: unknown): value is TextAlign => ALIGNS.some((item) => it
       </SelectContent>
     </Select>
     <p v-else class="text-xs text-muted-foreground">This font has one weight.</p>
-    <InspectorSlider v-model="size" label="Size" :min="14" :max="320" unit="px" />
+    <InspectorSlider
+      v-model="size"
+      label="Size"
+      :min="TEXT_SIZE_RANGE.min"
+      :max="TEXT_SIZE_RANGE.max"
+      unit="px"
+    />
     <div class="flex gap-2">
       <ToggleGroup
         type="single"

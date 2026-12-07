@@ -1,10 +1,15 @@
 // Pure: keeping a list slot's per-item settings (see `MediaSlotItems`) in step with its files.
 import { cloneJson } from './utils';
 
+/** The file ids a slot holds (one file, a list or nothing), as a list. */
+export const slotIds = (value: string | readonly string[] | null | undefined): string[] =>
+  value === null || value === undefined ? [] : typeof value === 'string' ? [value] : [...value];
+
 /**
  * The settings array after the slot's files went from `before` to `after` (added, removed,
  * moved, sorted): each file keeps its own entry; a new file gets a copy of `blank`. Files are
- * told apart by id (a list never holds one file twice).
+ * told apart by id (a list never holds one file twice). Entries stored while the list was empty
+ * go to the first files added.
  */
 export const reorderItemSettings = (
   before: readonly string[],
@@ -12,9 +17,10 @@ export const reorderItemSettings = (
   entries: readonly unknown[],
   blank: unknown,
 ): unknown[] =>
-  after.map((id) => {
+  after.map((id, position) => {
     const index = before.indexOf(id);
-    const entry = index >= 0 ? entries[index] : undefined;
+    // No files before: entries made without them (e.g. text typed first) go to the new files in order.
+    const entry = before.length === 0 ? entries[position] : index >= 0 ? entries[index] : undefined;
     // JSON copies: form values are reactive proxies, which `structuredClone` refuses.
     return cloneJson(entry ?? blank);
   });

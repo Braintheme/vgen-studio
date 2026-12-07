@@ -13,13 +13,17 @@ export const remotionPlayerAdapter: PlayerAdapter<HTMLElement> = {
     let player: PlayerRef | null = null;
     // A seek asked for before the player is up (e.g. right after mount) waits for it.
     let pendingSeek: number | null = null;
+    let lastFrame = 0;
     // Stable callbacks: the player effect must not re-run on every input update.
     const onReady = (ready: PlayerRef): void => {
+      // A new size gets a new Player: it carries on from the frame shown, not from the start.
+      const frame = pendingSeek ?? (player ? lastFrame : null);
       player = ready;
-      if (pendingSeek !== null) ready.seekTo(pendingSeek);
       pendingSeek = null;
+      if (frame !== null && frame > 0) ready.seekTo(frame);
     };
     const onState = (state: PlayerState): void => {
+      lastFrame = state.frame;
       listeners.forEach((listener) => {
         listener(state);
       });

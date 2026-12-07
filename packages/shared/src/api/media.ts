@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MEDIA_KINDS } from '../template/media-slots.js';
 import { MEDIA_ROLES } from '../render/status.js';
 import { PageQuerySchema, paginated } from './pagination.js';
-import { MediaSourceDtoSchema } from './pixabay.js';
+import { MediaSourceDtoSchema } from './stock.js';
 
 /** Upload whitelist (by detected type, not by file extension). */
 export const UPLOAD_MIME_TYPES = {

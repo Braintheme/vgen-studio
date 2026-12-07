@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MediaAssetEntity } from '@vgen/db';
 import {
   LIBRARY_MEDIA_KINDS,
+  type MediaKind,
   type MediaLibraryQuery,
   type MediaMonths,
   type MediaMonthsQuery,
@@ -203,14 +204,19 @@ export class MediaRepository {
       .execute();
   }
 
-  /** Uploads imported from a stock service (`meta.source`), by their id there. */
-  findBySource(provider: string, sourceIds: readonly string[]): Promise<MediaAssetEntity[]> {
+  /**
+   * Uploads of `kind` imported whole from a stock service (`meta.source`), by their id there (a
+   * service may number photos and videos separately). Parts of videos are left out.
+   */
+  findBySource(provider: string, kind: MediaKind, sourceIds: readonly string[]): Promise<MediaAssetEntity[]> {
     if (sourceIds.length === 0) return Promise.resolve([]);
     return this.repository
       .createQueryBuilder('asset')
       .where(`asset.role = 'upload'`)
+      .andWhere('asset.kind = :kind', { kind })
       .andWhere(`asset.meta -> 'source' ->> 'provider' = :provider`, { provider })
       .andWhere(`asset.meta -> 'source' ->> 'id' IN (:...sourceIds)`, { sourceIds: [...sourceIds] })
+      .andWhere(`asset.meta -> 'source' -> 'fragment' IS NULL`)
       .getMany();
   }
 

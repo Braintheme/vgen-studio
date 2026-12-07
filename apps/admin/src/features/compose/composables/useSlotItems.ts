@@ -6,7 +6,7 @@ import {
 } from '@vgen/shared';
 import { computed, type ComputedRef } from 'vue';
 import { itemFields } from '@/lib/schema-form';
-import { reorderItemSettings, sameIds } from '@/lib/slot-items';
+import { reorderItemSettings, sameIds, slotIds } from '@/lib/slot-items';
 import type { DraftMedia } from '@/stores/compose-draft';
 import type { SlotItemsView } from '@/features/compose/types';
 import type { SettingsValues } from './useComposeForm';
@@ -19,9 +19,6 @@ export interface SlotItemsDeps {
   readonly values: Readonly<SettingsValues>;
   readonly setFieldValue: (path: string, value: unknown) => void;
 }
-
-const idsOf = (value: DraftMedia[string] | undefined): string[] =>
-  value === null || value === undefined ? [] : typeof value === 'string' ? [value] : [...value];
 
 /** An entry with every default, as the template's schema fills it (`{}` if it cannot). */
 const blankEntry = (template: TemplateDefinition, field: string): unknown => {
@@ -52,17 +49,19 @@ export const useSlotItems = ({
     slot.items ? [{ slot, field: slot.items.field, blank: blankEntry(template, slot.items.field) }] : [],
   );
   if (slots.length === 0) return setMedia;
-  // A stored draft (or a project made by a script) may hold fewer entries than files.
+  // A stored draft (or a project made by a script) may hold fewer entries than files. Entries
+  // of an empty list (text typed before any file) wait for the files.
   for (const { slot, field, blank } of slots) {
-    const ids = idsOf(media.value[slot.key]);
+    const ids = slotIds(media.value[slot.key]);
+    if (ids.length === 0) continue;
     const entries = valueAtPath(values, field);
     const list = Array.isArray(entries) ? entries : [];
     if (list.length !== ids.length) setFieldValue(field, reorderItemSettings(ids, ids, list, blank));
   }
   return (next) => {
     for (const { slot, field, blank } of slots) {
-      const before = idsOf(media.value[slot.key]);
-      const after = idsOf(next[slot.key]);
+      const before = slotIds(media.value[slot.key]);
+      const after = slotIds(next[slot.key]);
       if (sameIds(before, after)) continue;
       const entries = valueAtPath(values, field);
       setFieldValue(field, reorderItemSettings(before, after, Array.isArray(entries) ? entries : [], blank));
@@ -93,7 +92,7 @@ export const useSlotItemViews = ({
       template.mediaSlots.flatMap((slot) => {
         if (!slot.items) return [];
         const field = slot.items.field;
-        const items = idsOf(media.value[slot.key]).flatMap((id, index) => {
+        const items = slotIds(media.value[slot.key]).flatMap((id, index) => {
           const asset = assets.value.get(id);
           if (!asset || asset.kind === 'audio') return [];
           return [

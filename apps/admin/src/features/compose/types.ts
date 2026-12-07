@@ -6,6 +6,7 @@ import type {
   MediaWarning,
   MusicTrackDto,
   SlotMediaKind,
+  StockProviderId,
   TemplateOutput,
   TextLook,
 } from '@vgen/shared';
@@ -106,11 +107,8 @@ export interface MediaPickerSlot {
   readonly paired: boolean;
 }
 
-/** How the picker shows the library: numbered pages, or one list that grows as it scrolls. */
-export type LibraryPaging = 'pages' | 'scroll';
-
-/** The picker's tabs, as in WordPress: the library first, uploading next to it, then Pixabay. */
-export type PickerTab = 'library' | 'upload' | 'pixabay';
+/** The picker's tabs, as in WordPress: the library first, uploading next to it, then stock services. */
+export type PickerTab = 'library' | 'upload' | StockProviderId;
 
 export interface PickerOption {
   readonly value: string;

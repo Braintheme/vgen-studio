@@ -57,8 +57,6 @@ export interface StageLayersState {
   readonly layers: Readonly<ShallowRef<readonly StageLayerView[]>>;
   /** Screen pixels per composition pixel. */
   readonly ratio: ComputedRef<number>;
-  /** Measure again now (e.g. right after an edit). */
-  readonly refresh: () => void;
 }
 
 /**
@@ -136,5 +134,5 @@ export const useStageLayers = (
     if (pending) cancelAnimationFrame(pending);
   });
 
-  return { layers, ratio, refresh };
+  return { layers, ratio };
 };

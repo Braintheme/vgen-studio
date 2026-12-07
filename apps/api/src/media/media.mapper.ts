@@ -31,7 +31,7 @@ const videoInfo = (asset: MediaAssetEntity): VideoInfoDto | null => {
   };
 };
 
-/** Where an imported file came from (`meta.source`, see the Pixabay import). */
+/** Where an imported file came from (`meta.source`, see the stock import). */
 const sourceOf = (asset: MediaAssetEntity): MediaSourceDto | null => {
   const parsed = MediaSourceDtoSchema.safeParse(asset.meta['source']);
   return parsed.success ? parsed.data : null;

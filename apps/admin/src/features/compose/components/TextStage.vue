@@ -2,7 +2,7 @@
 import {
   layerStyleOf,
   layerTextOf,
-  MAX_LAYER_TEXT,
+  layerMaxLength,
   safeZoneInsets,
   type TextLayersDocument,
   type TextPosition,
@@ -81,9 +81,7 @@ const editingLayer = computed(() =>
     ? null
     : (props.layers.find((layer) => layer.scene === props.scene && layer.id === props.editing) ?? null),
 );
-const maxLength = computed(() =>
-  props.editing === 'cta' ? 60 : props.editing === 'brand' ? 40 : MAX_LAYER_TEXT,
-);
+const maxLength = computed(() => layerMaxLength(props.editing ?? ''));
 
 // Dragging -------------------------------------------------------------------------------------
 
@@ -105,6 +103,8 @@ const startDrag = (event: PointerEvent, layer: StageLayerView, handle: StageHand
   if (event.button !== 0 || (props.editing === layer.id && handle === 'move')) return;
   event.preventDefault();
   event.stopPropagation();
+  // The frame takes the keys now (arrows, Delete), not the control focused before.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   emit('select', layer.scene, layer.id);
   const style = layerStyleOf(props.doc, layer.scene, layer.id);
   if (!style || !(event.currentTarget instanceof HTMLElement)) return;
@@ -162,6 +162,7 @@ const startEditing = (layer: StageLayerView): void => {
     class="pointer-events-none absolute inset-x-0 top-0 overflow-hidden rounded-t-lg"
     :style="{ aspectRatio: `${width} / ${height}` }"
     data-text-editor-zone
+    data-text-stage
   >
     <template v-if="!playing">
       <TextStageGuides v-if="dragging" :width="width" :height="height" :guides="guides" />

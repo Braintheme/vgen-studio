@@ -47,6 +47,8 @@ const extensionOf = (asset: MediaAssetRecord): string => path.extname(asset.stor
 
 /** Video fragments cover the frame this many times over: headroom for zooms and punch-ins. */
 const VIDEO_OVERSAMPLE = 2;
+/** Image outputs show a clip's first frame only: a short silent piece is enough. */
+const STILLS_CLIP_SEC = 0.5;
 /** Long-side cap of a cut fragment: keeps decoding fast and memory flat (8 GB Docker). */
 const VIDEO_MAX_SIDE = 2880;
 
@@ -107,6 +109,7 @@ export const prepareJobAssets = async (deps: PrepareDeps, input: PrepareInput): 
             slot,
             rangePath: slotRangePath(slot, index),
             frame: input.frame,
+            stills,
             signal,
           }),
         );
@@ -205,6 +208,7 @@ const cutFragment = async (
     slot: MediaSlot;
     rangePath: string | undefined;
     frame: Size;
+    stills: boolean;
     signal: AbortSignal;
   },
 ): Promise<PreparedVideo> => {
@@ -212,13 +216,17 @@ const cutFragment = async (
   if (!info) {
     throw new PermanentJobError(`Slot "${options.slot.key}": the file has no video stream`);
   }
-  const range = rangeOf(options.props, options.rangePath, info.durationSec);
+  const fragment = rangeOf(options.props, options.rangePath, info.durationSec);
+  const range = options.stills
+    ? { ...fragment, durationSec: Math.min(fragment.durationSec, STILLS_CLIP_SEC) }
+    : fragment;
+  const keepAudio = info.hasAudio && !options.stills;
   const size = clipSize(info, options.frame, VIDEO_OVERSAMPLE, VIDEO_MAX_SIDE);
   await cutVideoClip(source, output, {
     ...range,
     fps: options.props.fps,
     size,
-    keepAudio: info.hasAudio,
+    keepAudio,
     signal: options.signal,
   });
   return {
@@ -227,6 +235,6 @@ const cutFragment = async (
     mime: 'video/mp4',
     ...size,
     durationSec: range.durationSec,
-    hasAudio: info.hasAudio,
+    hasAudio: keepAudio,
   };
 };

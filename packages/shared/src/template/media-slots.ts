@@ -82,6 +82,46 @@ export const slotRangePath = (slot: MediaSlot, index: number): string | undefine
 export const slotItemLengthPath = (slot: MediaSlot, index: number): string | undefined =>
   slot.items?.length === undefined ? undefined : `${slot.items.field}.${String(index)}.${slot.items.length}`;
 
+const idsIn = (value: unknown): readonly string[] =>
+  typeof value === 'string'
+    ? [value]
+    : Array.isArray(value)
+      ? value.filter((id) => typeof id === 'string')
+      : [];
+
+/**
+ * Props with each video item's length mirror (`MediaSlotItems.length`) set from its fragment, cut
+ * the way the worker cuts it (clamped to the video). The admin keeps the mirror while editing;
+ * this keeps it for props that never went through the editor (a script's project, a bulk render).
+ * `videoSecOf`: a file's length when it is a video, else null. Unchanged props are returned as is.
+ */
+export const withItemLengths = <P extends { readonly media: Readonly<Record<string, unknown>> }>(
+  slots: readonly MediaSlot[],
+  props: P,
+  videoSecOf: (assetId: string) => number | null,
+): P => {
+  let result = props;
+  for (const slot of slots) {
+    const items = slot.items;
+    if (items?.range === undefined || items.length === undefined) continue;
+    for (const [index, id] of idsIn(props.media[slot.key]).entries()) {
+      const videoSec = videoSecOf(id);
+      const range = valueAtPath(result, `${items.field}.${String(index)}.${items.range}`);
+      if (videoSec === null || typeof range !== 'object' || range === null) continue;
+      const { startSec, endSec } = range as { startSec?: unknown; endSec?: unknown };
+      if (typeof startSec !== 'number' || typeof endSec !== 'number') continue;
+      const limit = videoSec > 0 ? videoSec : Number.POSITIVE_INFINITY;
+      const start = Math.min(Math.max(0, startSec), Math.max(0, limit - 0.1));
+      const length = Math.round(Math.max(0.1, Math.min(endSec, limit) - start) * 1000) / 1000;
+      if (valueAtPath(result, `${items.field}.${String(index)}.${items.length}`) === length) continue;
+      if (result === props) result = structuredClone(props);
+      const list = valueAtPath(result, items.field) as Record<string, unknown>[];
+      list[index] = { ...list[index], [items.length]: length };
+    }
+  }
+  return result;
+};
+
 export interface MediaSlotGroup {
   readonly size: number;
   /** One label per position in a group. */

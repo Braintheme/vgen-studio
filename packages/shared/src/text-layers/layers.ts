@@ -1,7 +1,16 @@
 // Pure: which text layers a scene shows and how each one looks, from the template's text style
 // (looks and places shared by every scene) and the scene's own overrides and extra blocks.
 import { nearestFontWeight } from '../fonts.js';
-import type { TextBlock, TextLayerStyle, TextLook, TextLookOverride, TextPosition } from './schema.js';
+import {
+  MAX_BRAND_TEXT,
+  MAX_CTA_TEXT,
+  MAX_LAYER_TEXT,
+  type TextBlock,
+  type TextLayerStyle,
+  type TextLook,
+  type TextLookOverride,
+  type TextPosition,
+} from './schema.js';
 
 /** The style part: shared by all scenes, kept in presets. */
 export interface TextStyleSettings {
@@ -30,6 +39,10 @@ export const MAIN_LAYER = 'main';
 export const CTA_LAYER = 'cta';
 export const BRAND_LAYER = 'brand';
 export type FixedLayerId = typeof MAIN_LAYER | typeof CTA_LAYER | typeof BRAND_LAYER;
+
+/** Longest text a layer takes. */
+export const layerMaxLength = (id: string): number =>
+  id === CTA_LAYER ? MAX_CTA_TEXT : id === BRAND_LAYER ? MAX_BRAND_TEXT : MAX_LAYER_TEXT;
 
 export interface ResolvedTextLayer {
   readonly id: string;

@@ -2,6 +2,8 @@
 // Isomorphic (manifests import it): zod and `@vgen/shared` only.
 import {
   defaultTextStyle,
+  MAX_BRAND_TEXT,
+  MAX_CTA_TEXT,
   MAX_LAYER_TEXT,
   sceneOverlaySchema,
   sceneScrim,
@@ -22,9 +24,6 @@ export const MAX_SCENES = 10;
 export const SCENE_MIN_SEC = 1.5;
 export const SCENE_MAX_SEC = 30;
 export const SCENE_DEFAULT_SEC = 3.5;
-/** Longest call to action and brand tag. */
-export const MAX_CTA_TEXT = 60;
-export const MAX_BRAND_TEXT = 40;
 
 /** The slot of the scenes' files; each one's settings are an entry of `params.scenes`. */
 export const SCENES_SLOT_KEY = 'scenes';

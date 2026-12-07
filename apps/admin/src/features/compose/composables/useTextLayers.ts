@@ -33,7 +33,9 @@ import {
   type TextStyleSettings,
 } from '@vgen/shared';
 import { computed, ref, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue';
+import { slotIds } from '@/lib/slot-items';
 import { widgetAt } from '@/lib/schema-form';
+import { isTextEntry } from '@/lib/text-stage';
 import { cloneJson, valueAtPath } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 import type { DraftMedia } from '@/stores/compose-draft';
@@ -93,9 +95,6 @@ export interface TextLayersState {
   readonly redo: () => void;
 }
 
-const idsOf = (value: DraftMedia[string] | undefined): readonly string[] =>
-  value === null || value === undefined ? [] : typeof value === 'string' ? [value] : value;
-
 const sceneEntry = (raw: unknown): SceneTextEntry & Record<string, unknown> => {
   const entry = (raw ?? {}) as Record<string, unknown>;
   const overlay = sceneOverlaySchema.safeParse(entry['overlay'] ?? {});
@@ -111,12 +110,6 @@ const fieldText = (values: unknown, path: string): string => {
   return typeof value === 'string' ? value : '';
 };
 
-const LABELS: Readonly<Record<string, string>> = {
-  [MAIN_LAYER]: 'Text',
-  [CTA_LAYER]: 'Call to action',
-  [BRAND_LAYER]: 'Brand',
-};
-
 /**
  * The on-frame text editor of templates with text layers (`TEXT_LAYER_PATHS`): the document is
  * read from the form values and every edit writes back the parts it changed, so presets, drafts
@@ -129,7 +122,7 @@ export const useTextLayers = (deps: TextLayersDeps): TextLayersState => {
   const ui = useUiStore();
 
   const sceneCount = computed(() =>
-    Math.max(1, slotKey === undefined ? 1 : idsOf(deps.media.value[slotKey]).length),
+    Math.max(1, slotKey === undefined ? 1 : slotIds(deps.media.value[slotKey]).length),
   );
   const doc = computed<TextLayersDocument>(() => {
     const raw = valueAtPath(values, TEXT_LAYER_PATHS.scenes);
@@ -155,7 +148,20 @@ export const useTextLayers = (deps: TextLayersDeps): TextLayersState => {
   const write = (next: TextLayersDocument, previous: TextLayersDocument): void => {
     if (next.style !== previous.style) setFieldValue(TEXT_LAYER_PATHS.style, cloneJson(next.style));
     if (next.scenes.some((entry, index) => entry !== previous.scenes[index])) {
-      setFieldValue(TEXT_LAYER_PATHS.scenes, cloneJson(next.scenes));
+      // Only the text side of each entry: the rest (a clip's fragment, a photo's length) is the
+      // form's, as it is now; an undo step must not bring an old fragment back.
+      const raw = valueAtPath(values, TEXT_LAYER_PATHS.scenes);
+      const entries: readonly unknown[] = Array.isArray(raw) ? raw : [];
+      const scenes = previous.scenes.map((current, index) => {
+        const entry = next.scenes[index] ?? current;
+        const stored = entries[index];
+        return {
+          ...(typeof stored === 'object' && stored !== null ? stored : {}),
+          text: entry.text,
+          overlay: entry.overlay,
+        };
+      });
+      setFieldValue(TEXT_LAYER_PATHS.scenes, cloneJson(scenes));
     }
     for (const key of ['cta', 'brand'] as const) {
       if (next[key] === previous[key]) continue;
@@ -165,17 +171,23 @@ export const useTextLayers = (deps: TextLayersDeps): TextLayersState => {
     }
   };
 
-  /** Applies an edit; quick successive edits share one undo step. */
-  const edit = (change: (current: TextLayersDocument) => TextLayersDocument | null): void => {
+  /**
+   * Applies an edit; quick successive edits (typing, dragging) share one undo step, an edit that
+   * is `ownStep` (adding a block, a ready-made look) always gets its own.
+   */
+  const edit = (
+    change: (current: TextLayersDocument) => TextLayersDocument | null,
+    ownStep = false,
+  ): void => {
     const current = doc.value;
     const next = change(current);
     if (!next || next === current) return;
     const now = Date.now();
-    if (now - lastEdit > COALESCE_MS) {
+    if (ownStep || now - lastEdit > COALESCE_MS) {
       past.value = [...past.value.slice(-(HISTORY_LIMIT - 1)), current];
       future.value = [];
     }
-    lastEdit = now;
+    lastEdit = ownStep ? 0 : now;
     write(next, current);
   };
 
@@ -231,8 +243,8 @@ export const useTextLayers = (deps: TextLayersDeps): TextLayersState => {
     const tabs: TextLayerTab[] = [
       { id: MAIN_LAYER, label: blocks.length > 0 ? 'Text 1' : 'Text' },
       ...blocks.map((block, order) => ({ id: block.id, label: `Text ${String(order + 2)}` })),
-      { id: CTA_LAYER, label: LABELS[CTA_LAYER] ?? 'Call to action' },
-      { id: BRAND_LAYER, label: LABELS[BRAND_LAYER] ?? 'Brand' },
+      { id: CTA_LAYER, label: 'Call to action' },
+      { id: BRAND_LAYER, label: 'Brand' },
     ];
     const text = layerTextOf(current, index, id);
     const font = ALL_FONTS.find((candidate) => candidate.id === style.look.font);
@@ -262,6 +274,18 @@ export const useTextLayers = (deps: TextLayersDeps): TextLayersState => {
   const scenePosition = (id: string): TextPosition | null =>
     layerStyleOf(doc.value, activeScene.value, id)?.position ?? null;
 
+  if (enabled && slotKey !== undefined) {
+    // History steps are whole scene lists: once the scenes' files change (added, removed,
+    // moved), an older step would land on the wrong files.
+    watch(
+      () => slotIds(deps.media.value[slotKey]).join('\n'),
+      () => {
+        past.value = [];
+        future.value = [];
+        lastEdit = 0;
+      },
+    );
+  }
   if (enabled) {
     // A scene's text fades in: open the editor on a frame where it is settled (and pickable).
     watch(deps.player, (handle) => {
@@ -269,13 +293,7 @@ export const useTextLayers = (deps: TextLayersDeps): TextLayersState => {
     });
     useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-      ) {
-        return;
-      }
+      if (isTextEntry(event.target)) return;
       if (past.value.length === 0 && future.value.length === 0) return;
       event.preventDefault();
       if (event.shiftKey) redo();
@@ -317,23 +335,21 @@ export const useTextLayers = (deps: TextLayersDeps): TextLayersState => {
       const main = scenePosition(MAIN_LAYER);
       const id = newTextBlockId();
       showScene(activeScene.value);
-      lastEdit = 0;
-      edit((current) =>
-        addTextBlock(current, activeScene.value, {
-          id,
-          text: 'New text',
-          like,
-          position: { x: main?.x ?? 10, y: topPercent, w: main?.w ?? 80, anchor: 'top' },
-        }),
+      edit(
+        (current) =>
+          addTextBlock(current, activeScene.value, {
+            id,
+            text: 'New text',
+            like,
+            position: { x: main?.x ?? 10, y: topPercent, w: main?.w ?? 80, anchor: 'top' },
+          }),
+        true,
       );
-      lastEdit = 0;
       selected.value = id;
       editing.value = id;
     },
     removeBlock: (id) => {
-      lastEdit = 0;
-      edit((current) => removeTextBlock(current, activeScene.value, id));
-      lastEdit = 0;
+      edit((current) => removeTextBlock(current, activeScene.value, id), true);
       selected.value = MAIN_LAYER;
       editing.value = null;
     },
@@ -341,12 +357,10 @@ export const useTextLayers = (deps: TextLayersDeps): TextLayersState => {
       edit((current) => setSceneScrim(current, activeScene.value, scrim, everywhere.value));
     },
     samePositionEverywhere: () => {
-      lastEdit = 0;
-      edit((current) => samePositionEverywhere(current, activeScene.value));
+      edit((current) => samePositionEverywhere(current, activeScene.value), true);
     },
     applyPreset: (id) => {
-      lastEdit = 0;
-      edit((current) => applyLookPreset(current, id));
+      edit((current) => applyLookPreset(current, id), true);
     },
     setAccent: (color) => {
       edit((current) => replaceAccentColor(current, current.style.main.look.accentColor, color));

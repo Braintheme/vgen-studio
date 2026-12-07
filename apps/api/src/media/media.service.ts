@@ -9,6 +9,7 @@ import type {
   MediaCleanupResponse,
   MediaFileVariant,
   MediaInfo,
+  MediaKind,
   MediaMonths,
   MediaMonthsQuery,
   MediaLibraryPage,
@@ -91,12 +92,13 @@ export class MediaService {
     return toMediaDto(asset);
   }
 
-  /** Library files imported from a provider, by their id there. */
+  /** Library files of `kind` imported whole from a provider, by their id there. */
   async findBySource(
     provider: MediaSourceDto['provider'],
+    kind: MediaKind,
     sourceIds: readonly string[],
   ): Promise<ReadonlyMap<string, MediaAssetDto>> {
-    const assets = await this.repository.findBySource(provider, sourceIds);
+    const assets = await this.repository.findBySource(provider, kind, sourceIds);
     return new Map(
       assets.flatMap((asset) => {
         const dto = toMediaDto(asset);

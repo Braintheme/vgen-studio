@@ -7,6 +7,7 @@ import {
   type TemplateDefinition,
 } from '@vgen/shared';
 import { computed, watch, type ComputedRef } from 'vue';
+import { slotIds } from '@/lib/slot-items';
 import { itemFields, type FieldSpec, type FormSectionSpec } from '@/lib/schema-form';
 import { valueAtPath } from '@/lib/utils';
 import {
@@ -50,9 +51,6 @@ const rangeAt = (values: unknown, path: string): VideoRangeValue | null => {
     ? { startSec: value.startSec, endSec: value.endSec }
     : null;
 };
-
-const idsOf = (value: DraftMedia[string] | undefined): string[] =>
-  value === null || value === undefined ? [] : typeof value === 'string' ? [value] : [...value];
 
 /** Bounds and the preferred length of a range field. */
 interface RangeRule {
@@ -114,7 +112,7 @@ export const useComposeVideoRanges = ({
   const targetsOf = (slot: MediaSlot): RangeTarget[] => {
     const rule = rules.get(slot.key);
     if (!rule) return [];
-    return idsOf(media.value[slot.key]).flatMap((id, index) => {
+    return slotIds(media.value[slot.key]).flatMap((id, index) => {
       const asset = assets.value.get(id);
       const path = slotRangePath(slot, index);
       return asset?.kind === 'video' && path !== undefined

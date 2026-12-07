@@ -221,6 +221,49 @@ export const cutVideoClip = async (input: string, output: string, options: CutCl
   );
 };
 
+export interface TrimVideoOptions {
+  readonly startSec: number;
+  readonly durationSec: number;
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * Keeps a part of a video as a library file: frame-accurate start, the source's size and frame
+ * rate, H.264 at a quality close to the source, the first audio track (if any) as AAC.
+ */
+export const trimVideo = async (input: string, output: string, options: TrimVideoOptions): Promise<void> => {
+  await ffmpeg(
+    [
+      '-ss',
+      options.startSec.toFixed(3),
+      '-i',
+      input,
+      '-t',
+      options.durationSec.toFixed(3),
+      '-map',
+      '0:v:0',
+      '-map',
+      '0:a:0?',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '18',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-movflags',
+      '+faststart',
+      output,
+    ],
+    options.signal,
+  );
+};
+
 /**
  * Pixel size of a cut fragment: covers `frame` times `oversample` (headroom for zooms and
  * punch-ins), never above the source, capped on the long side; even numbers.

@@ -20,7 +20,7 @@ export const usePixabaySettingsQuery = (): UseQueryReturnType<PixabaySettingsDto
 const useAfterKeyChange = (): (() => Promise<void>) => {
   const client = useQueryClient();
   return async () => {
-    client.removeQueries({ queryKey: queryKeys.pixabay.all });
+    client.removeQueries({ queryKey: queryKeys.stock.provider('pixabay') });
     await client.invalidateQueries({ queryKey: queryKeys.settings.pixabay });
   };
 };

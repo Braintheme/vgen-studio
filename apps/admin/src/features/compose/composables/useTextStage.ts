@@ -19,7 +19,14 @@ import {
   type Ref,
   type ShallowRef,
 } from 'vue';
-import { freeTopPercent, isOutsideFrame, nudgeLayer, type StageSize } from '@/lib/text-stage';
+import {
+  freeTopPercent,
+  isOutsideFrame,
+  isStageKeyTarget,
+  isTextEntry,
+  nudgeLayer,
+  type StageSize,
+} from '@/lib/text-stage';
 import type { StageLayerView } from '@/features/compose/types';
 import { usePlayerPlaying, useStageLayers } from './useStageLayers';
 import type { TextLayersState } from './useTextLayers';
@@ -48,13 +55,6 @@ export interface TextStageState {
   /** Adds a block in the first free band of the edited scene. */
   readonly addBlock: () => void;
 }
-
-const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  (target.tagName === 'INPUT' ||
-    target.tagName === 'TEXTAREA' ||
-    target.tagName === 'SELECT' ||
-    target.isContentEditable);
 
 /** A CSS rgb()/rgba() colour without its transparency. */
 const opaque = (color: string): string =>
@@ -120,10 +120,14 @@ export const useTextStage = ({ text, player, size }: TextStageDeps): TextStageSt
   if (text.enabled) {
     useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       const id = text.selected.value;
-      if (id === null || text.editing.value !== null || isTyping(event.target)) return;
+      if (id === null || text.editing.value !== null || isTextEntry(event.target)) return;
       if (event.key === 'Escape') {
         text.select(text.scene.value, null);
-      } else if ((event.key === 'Backspace' || event.key === 'Delete') && isTextBlockId(id)) {
+        return;
+      }
+      // A focused slider, toggle or select keeps its own keys.
+      if (!isStageKeyTarget(event.target)) return;
+      if ((event.key === 'Backspace' || event.key === 'Delete') && isTextBlockId(id)) {
         event.preventDefault();
         text.removeBlock(id);
       } else if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) {

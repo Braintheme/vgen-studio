@@ -29,6 +29,13 @@ describe('reorderItemSettings', () => {
     ]);
   });
 
+  it('gives entries kept while the list was empty to the first files added', () => {
+    expect(reorderItemSettings([], ['x', 'y'], [{ text: 'typed first' }], BLANK)).toEqual([
+      { text: 'typed first' },
+      { text: '' },
+    ]);
+  });
+
   it('copies, never shares, the blank', () => {
     const [first, second] = reorderItemSettings([], ['x', 'y'], [], BLANK);
     expect(first).not.toBe(second);

@@ -174,12 +174,26 @@ natural name order. The media dialog of a list slot (e.g. `preset-reel`'s settin
 offers the groups: one click selects a whole group. Files in a group count as used (kept by
 "Clean up unused"); the library can be filtered by group (`GET /media?groupId=`).
 
-**Pixabay** (`/pixabay`, the media dialog's "Pixabay" tab and the Media page): search free stock
-photos and videos, preview a video (its lightest rendition, streamed through the API), import into
-the library (once per Pixabay item: a repeat returns the same file; photos come at Pixabay's
-largest size open to API keys, ~1280 px). Search responses are cached in Redis for 24 h. The API
-key is set on the **Settings** page (`/settings/pixabay`: checked with Pixabay before it is saved;
-only its last characters are ever sent back).
+**Stock media** (`/stock/:provider/search`, `/stock/:provider/videos/:id/preview`,
+`/stock/:provider/import`; providers: `pixabay`): free stock photos and videos in the media dialog
+(a tab per service) and on the Media page. Each service is a `StockSource` (`apps/api/src/stock/`:
+search, the file of an import, a light video rendition) exported by its own module and listed in
+`StockModule` (`STOCK_SOURCES`); `StockService` does the rest:
+
+- search: files already in the library (imported whole) are marked (`assetId`);
+- video previews: downloaded once into `os.tmpdir()/vgen-stock-previews` (requests share one
+  download, kept a day) and served with `Range`, so the admin can seek (hover scrubbing, the
+  fragment picker); stock CDNs do not answer range requests reliably;
+- import: the whole file (once per item: a repeat returns the same file; Pixabay photos come at its
+  largest size open to API keys, ~1280 px) or a part of a video (`fragment {startSec, endSec}`,
+  at least 1 s): the rendition is downloaded whole, `trimVideo` (`@vgen/media`, H.264 CRF 18, AAC)
+  keeps the part, and only the part is stored (a new file each time, named `…-0m03s-0m08s.mp4`;
+  `meta.source.fragment` records it).
+
+Search responses are cached in Redis for 24 h. The Pixabay key is set on the **Settings** page
+(`/settings/pixabay`: checked with Pixabay before it is saved; only its last characters are ever
+sent back). A new service (Unsplash) needs a `StockSource` module, its settings, an entry in
+`STOCK_PROVIDERS` (`@vgen/shared`) and in the admin's `lib/stock.ts`.
 
 ## App settings
 
@@ -219,7 +233,8 @@ A script prepares projects; the owner reviews them in the editor and renders. Al
    required, `multiple`), `propsSchema` (JSON Schema with titles and `scope`), `defaults`, `ui`.
    Text fields are objects: `{ "enabled": true, "value": "…" }`. A clip's fragment is a
    `videoRangeField`: `{ "startSec": 4.2, "endSec": 16.2 }` (e.g. `params.clip` of `preset-reel`;
-   its length limits are in the schema).
+   its length limits are in the schema). In a list of scenes (`params.scenes` of `marketing-reel`)
+   each video scene has its own `clip`; its `durationSec` follows the fragment (set by the API).
 2. **Look**: `GET /presets?templateId=` (style presets; `isDefault` marks the template's default).
 3. **Music**: `GET /music` (the library); a template's music is `music: { trackId, startSec, … }`
    (`trackId: null` = the library's default track). **Media groups**: `GET /media-groups` (name +

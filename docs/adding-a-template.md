@@ -111,7 +111,8 @@ length? }` on the slot points at an array param with one entry per item (`itemFi
   `forKind: 'image' | 'video'` show a field for one kind of item only). `range` names the item's
   `videoRangeField` (the worker cuts each video item by its own range); `length` names a number
   field the admin keeps equal to that range's length, so the template can time a video item
-  without reading the range. `itemFrame(props, slotKey, index)` returns the frame that shows item
+  without reading the range (the API sets it too, `withItemLengths`, when a project is created
+  and when a render is queued: props from a script time video items the same way). `itemFrame(props, slotKey, index)` returns the frame that shows item
   `index` (the admin seeks there when the item is picked in the settings). See
   `core/scene-list` and `templates/marketing-reel`.
 - Text placed on the frame (layers, `*accent*`, plates, outline, shadow, the admin's on-frame

@@ -1,6 +1,6 @@
 // Geometry of the on-frame text editor (pure). Everything is in composition pixels: the player
 // shows the frame scaled, the editor divides pointer moves by that scale first.
-import type { Insets, TextPosition } from '@vgen/shared';
+import { TEXT_SIZE_RANGE, type Insets, type TextPosition } from '@vgen/shared';
 
 export interface StageBox {
   readonly left: number;
@@ -28,7 +28,6 @@ export const SNAP_PX = 12;
 const GRAB_PX = 40;
 const MIN_WIDTH_PX = 120;
 const MAX_WIDTH_RATIO = 1.3;
-const SIZE_LIMITS = { min: 16, max: 280 } as const;
 
 const round = (value: number): number => Math.round(value * 100) / 100;
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
@@ -112,7 +111,7 @@ export const resizeLayer = (
   const factor = Math.max(0.2, (row.width + dx) / row.width);
   return {
     position: { w: widthOf(row.width * factor) },
-    size: clamp(Math.round(size * factor), SIZE_LIMITS.min, SIZE_LIMITS.max),
+    size: clamp(Math.round(size * factor), TEXT_SIZE_RANGE.min, TEXT_SIZE_RANGE.max),
   };
 };
 
@@ -190,3 +189,23 @@ export const STAGE_HANDLES: readonly {
   { handle: 'e', class: 'top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize', label: 'Width (right edge)' },
   { handle: 'corner', class: '-right-1.5 -bottom-1.5 cursor-nwse-resize', label: 'Size' },
 ];
+
+/** Marks the on-frame editor's root: keys pressed while focus is in it are the frame's. */
+export const TEXT_STAGE_ATTRIBUTE = 'data-text-stage';
+
+/** Whether keys go into a text field (⌘Z, Escape and the like are its own there). */
+export const isTextEntry = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    target.isContentEditable);
+
+/**
+ * Whether the frame's shortcuts (arrows, Enter, Delete) may take a key: nothing is focused, or the
+ * editor itself is. A focused slider, toggle or select uses those keys for itself.
+ */
+export const isStageKeyTarget = (target: EventTarget | null): boolean =>
+  target === null ||
+  target === document.body ||
+  (target instanceof Element && target.closest(`[${TEXT_STAGE_ATTRIBUTE}]`) !== null);

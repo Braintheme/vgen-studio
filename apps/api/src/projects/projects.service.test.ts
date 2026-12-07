@@ -20,6 +20,7 @@ const asset = (id: string, kind: 'image' | 'video', name = `${id}.jpg`) =>
   ({
     id,
     kind,
+    durationSec: kind === 'video' ? 12 : null,
     originalName: name,
     size: 10,
     meta: {},
@@ -104,6 +105,29 @@ const setup = (presets: StylePresetDto[] = [preset()]) => {
 };
 
 describe('ProjectsService.create', () => {
+  it("sets a video scene's length from its fragment (clamped to the video)", async () => {
+    const { service, repository } = setup([]);
+    await service.create({
+      templateId: 'marketing-reel',
+      settings: {
+        params: {
+          scenes: [
+            { durationSec: 2.5 },
+            { clip: { startSec: 2, endSec: 6 } },
+            { durationSec: 9, clip: { startSec: 8, endSec: 20 } },
+          ],
+        },
+      },
+      media: { scenes: [BEFORE, CLIP, CLIP] },
+      quality: 'social',
+      scale: 1,
+    });
+    const saved = repository.create.mock.calls[0]?.[0] as {
+      settings: { params: { scenes: { durationSec: number }[] } };
+    };
+    expect(saved.settings.params.scenes.map((scene) => scene.durationSec)).toEqual([2.5, 4, 4]);
+  });
+
   it("starts from the template's default preset; the request's settings go on top", async () => {
     const { service, repository } = setup();
     const project = await service.create({

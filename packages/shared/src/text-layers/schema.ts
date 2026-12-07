@@ -22,6 +22,11 @@ export type TextAnchor = (typeof ANCHORS)[number];
 export const MAX_TEXT_BLOCKS = 8;
 /** Longest text of a layer. */
 export const MAX_LAYER_TEXT = 400;
+/** Longest call to action and brand tag (one each for the whole video). */
+export const MAX_CTA_TEXT = 60;
+export const MAX_BRAND_TEXT = 40;
+/** Text size range, design pixels (the schema, the inspector and the frame's corner handle). */
+export const TEXT_SIZE_RANGE = { min: 14, max: 320 } as const;
 
 const number = (min: number, max: number, value: number) => z.number().min(min).max(max).default(value);
 
@@ -32,7 +37,7 @@ const number = (min: number, max: number, value: number) => z.number().min(min).
 export const textLookShape = (defaults: TextLook) => ({
   font: AnyFontIdSchema.default(defaults.font),
   weight: z.number().int().min(100).max(900).default(defaults.weight),
-  size: number(14, 320, defaults.size),
+  size: number(TEXT_SIZE_RANGE.min, TEXT_SIZE_RANGE.max, defaults.size),
   color: ColorSchema.default(defaults.color),
   align: z.enum(TEXT_ALIGNS).default(defaults.align),
   italic: z.boolean().default(defaults.italic),

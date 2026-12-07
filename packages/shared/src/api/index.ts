@@ -9,4 +9,4 @@ export * from './presets.js';
 export * from './previews.js';
 export * from './projects.js';
 export * from './settings.js';
-export * from './pixabay.js';
+export * from './stock.js';
