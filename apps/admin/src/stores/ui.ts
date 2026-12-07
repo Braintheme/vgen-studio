@@ -7,11 +7,14 @@ export type ThemeMode = (typeof THEME_MODES)[number];
 const THEME_STORAGE_KEY = 'vgen-theme';
 const COLLAPSED_SECTIONS_STORAGE_KEY = 'vgen-collapsed-sections';
 const PAGE_SIZES_STORAGE_KEY = 'vgen-page-sizes';
+const SAFE_ZONES_STORAGE_KEY = 'vgen-safe-zones';
+const TEXT_EVERYWHERE_STORAGE_KEY = 'vgen-text-style-everywhere';
 
 /**
  * Local UI state (never server data). The theme is persisted and applied as a `dark` class;
  * collapsed form sections are persisted per scope (e.g. one template's settings form), and so
- * are the rows per page of a table (e.g. `renders`).
+ * are the rows per page of a table (e.g. `renders`), whether previews show the safe zones and
+ * whether the text editor changes a style in every scene.
  */
 export const useUiStore = defineStore('ui', () => {
   const themeMode = useColorMode({ storageKey: THEME_STORAGE_KEY, emitAuto: true });
@@ -43,6 +46,20 @@ export const useUiStore = defineStore('ui', () => {
     pageSizes.value = { ...pageSizes.value, [scope]: size };
   };
 
+  /** Previews mark where a social app's buttons and captions cover the frame. */
+  const showSafeZones = useLocalStorage<boolean>(SAFE_ZONES_STORAGE_KEY, false);
+
+  const setShowSafeZones = (show: boolean): void => {
+    showSafeZones.value = show;
+  };
+
+  /** The on-frame text editor changes the main text's style in every scene (else in one). */
+  const textStyleEverywhere = useLocalStorage<boolean>(TEXT_EVERYWHERE_STORAGE_KEY, true);
+
+  const setTextStyleEverywhere = (everywhere: boolean): void => {
+    textStyleEverywhere.value = everywhere;
+  };
+
   return {
     themeMode,
     setThemeMode,
@@ -51,5 +68,9 @@ export const useUiStore = defineStore('ui', () => {
     setCollapsedSections,
     pageSizeOf,
     setPageSize,
+    showSafeZones,
+    setShowSafeZones,
+    textStyleEverywhere,
+    setTextStyleEverywhere,
   };
 });

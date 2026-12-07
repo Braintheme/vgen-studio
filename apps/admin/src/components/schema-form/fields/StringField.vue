@@ -2,6 +2,7 @@
 import FieldHint from '@/components/schema-form/FieldHint.vue';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import type { FieldOf } from '@/components/schema-form/types';
 
 defineProps<{
@@ -18,7 +19,8 @@ defineProps<{
       </div>
       <FormLabel v-else>{{ field.label }}</FormLabel>
       <FormControl>
-        <Input
+        <component
+          :is="field.multiline ? Textarea : Input"
           :model-value="String(value ?? '')"
           :maxlength="field.maxLength ?? undefined"
           @update:model-value="handleChange"

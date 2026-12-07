@@ -17,7 +17,9 @@ export interface PreparedVideo extends Size {
   readonly hasAudio: boolean;
 }
 
-export type PreparedMedia = PreparedImage | PreparedVideo | readonly PreparedImage[] | null;
+export type PreparedMediaItem = PreparedImage | PreparedVideo;
+/** A slot's media: one item, a list (photos; photos and videos in a `visual` slot) or nothing. */
+export type PreparedMedia = PreparedMediaItem | readonly PreparedMediaItem[] | null;
 export type PreparedMediaMap = Readonly<Record<string, PreparedMedia>>;
 
 export type ResizeFit = 'cover' | 'contain' | 'fill';

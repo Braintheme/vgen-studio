@@ -9,6 +9,8 @@ import { EnginesModule } from './engines/engines.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MediaModule } from './media/media.module.js';
 import { MusicModule } from './music/music.module.js';
+import { PixabayModule } from './pixabay/pixabay.module.js';
+import { StockModule } from './stock/stock.module.js';
 import { PresetsModule } from './presets/presets.module.js';
 import { PreviewsModule } from './previews/previews.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
@@ -43,6 +45,8 @@ import { TemplatesModule } from './templates/templates.module.js';
     PreviewsModule,
     RendersModule,
     ProjectsModule,
+    PixabayModule,
+    StockModule,
   ],
 })
 export class AppModule {}

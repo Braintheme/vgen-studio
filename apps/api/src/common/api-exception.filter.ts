@@ -13,6 +13,7 @@ const CODE_BY_STATUS: Record<number, ApiErrorCode> = {
   415: 'UNSUPPORTED_MEDIA_TYPE',
   416: 'RANGE_NOT_SATISFIABLE',
   422: 'VALIDATION_FAILED',
+  429: 'RATE_LIMITED',
 };
 
 /** Multer (used by @nestjs/platform-express) errors, recognized without importing multer. */

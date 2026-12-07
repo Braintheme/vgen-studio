@@ -157,6 +157,26 @@ only editor. It reads and writes its content through `ComposeDraftState`
 Anything new in the editor goes into the shared composables and components, never into one
 source. The editor's views are keyed by template / project, so they build their composables once.
 
+## On-frame text editor
+
+Templates with text layers (`params.text` uses the `text-style` widget, see `TEXT_LAYER_PATHS`)
+get an editor over the paused preview and an inspector in the settings:
+
+- `useTextLayers` reads the text document (style, per-scene overlays, CTA, brand) from the form
+  values and writes back only what an edit changed, so presets, drafts and projects need nothing
+  new. It owns the edited scene, the selection, undo / redo (⌘Z / ⇧⌘Z; quick edits of one value
+  merge) and the inspector view. Pure document operations live in `@vgen/shared` (`text-layers/
+editing.ts`).
+- `useTextStage` is the frame side: `useStageLayers` measures the layers the engine drew
+  (`data-text-layer*` attributes) relative to the composition's box, only while the player is
+  paused; it also owns the keyboard (Escape, Enter, Delete, arrows) and "click elsewhere
+  deselects" (`data-text-editor-zone`).
+- `TextStage` (+ `TextStageEditor`, `TextStageToolbar`, `TextStageGuides`) and
+  `text-inspector/*` are presentational: drag / resize maths is in `lib/text-stage.ts` (snaps to
+  the centre and the safe zones, Alt for free placement).
+- The editor opens on the frame where the edited scene's text has settled (`itemFrame`): text
+  fading in is not pickable.
+
 ## Engine previews
 
 The admin never imports an engine's UI code directly. `engines/players.ts` lazy-loads the

@@ -1,6 +1,14 @@
-import { resolveTemplateDefaults, type MediaAssetDto, type TemplateDefinition } from '@vgen/shared';
+import {
+  resolveTemplateDefaults,
+  slotItemLengthPath,
+  slotRangePath,
+  type MediaAssetDto,
+  type MediaSlot,
+  type TemplateDefinition,
+} from '@vgen/shared';
 import { computed, watch, type ComputedRef } from 'vue';
-import type { FormSectionSpec } from '@/lib/schema-form';
+import { slotIds } from '@/lib/slot-items';
+import { itemFields, type FieldSpec, type FormSectionSpec } from '@/lib/schema-form';
 import { valueAtPath } from '@/lib/utils';
 import {
   clampVideoRange,
@@ -16,6 +24,8 @@ import type { SettingsValues } from './useComposeForm';
 export interface ComposeVideoRangesDeps {
   readonly template: TemplateDefinition;
   readonly sections: readonly FormSectionSpec[];
+  /** JSON Schema of the settings: where item ranges find their bounds. */
+  readonly schema: Readonly<Record<string, unknown>>;
   /** Reactive form values. */
   readonly values: Readonly<SettingsValues>;
   readonly setFieldValue: (path: string, value: unknown) => void;
@@ -35,20 +45,45 @@ const toSource = (asset: MediaAssetDto): VideoRangeSource => ({
   filmstrip: asset.video?.filmstrip ?? null,
 });
 
-const rangeAt = (values: Readonly<SettingsValues>, path: string): VideoRangeValue | null => {
+const rangeAt = (values: unknown, path: string): VideoRangeValue | null => {
   const value = valueAtPath(values, path) as Partial<VideoRangeValue> | undefined;
   return typeof value?.startSec === 'number' && typeof value.endSec === 'number'
     ? { startSec: value.startSec, endSec: value.endSec }
     : null;
 };
 
+/** Bounds and the preferred length of a range field. */
+interface RangeRule {
+  readonly bounds: { readonly min: number; readonly max: number };
+  readonly preferredSec: number;
+}
+
+/** A video in a slot and the range field that trims it. */
+interface RangeTarget {
+  readonly path: string;
+  readonly asset: MediaAssetDto;
+  readonly rule: RangeRule;
+  /** An item of a list slot: its range moves with it, so a new path is not a new video. */
+  readonly item: boolean;
+  /** Where the item mirrors its fragment's length (`MediaSlotItems.length`), if anywhere. */
+  readonly lengthPath: string | undefined;
+}
+
+const ruleOf = (field: FieldSpec | undefined, preferredSec: number | undefined): RangeRule => {
+  const bounds = field?.kind === 'custom' && field.limits ? field.limits : { min: 0, max: Infinity };
+  return { bounds, preferredSec: preferredSec ?? bounds.min };
+};
+
 /**
- * Video slots and the fragments chosen from them: a new video starts with the default
- * fragment, and a stored fragment is kept inside the video and the template's limits.
+ * Videos in slots and the fragments chosen from them (a slot's own range, or each item's in a
+ * list slot with item settings): a new video starts with the default fragment, and a stored
+ * fragment is kept inside the video and the template's limits. Items that mirror their length
+ * get it from the fragment.
  */
 export const useComposeVideoRanges = ({
   template,
   sections,
+  schema,
   values,
   setFieldValue,
   media,
@@ -56,50 +91,99 @@ export const useComposeVideoRanges = ({
 }: ComposeVideoRangesDeps): ComposeVideoRangesState => {
   const defaults = resolveTemplateDefaults(template);
   const fields = sections.flatMap((section) => section.fields);
-  const slots = template.mediaSlots.filter((slot) => slot.kind === 'video' && slot.range !== undefined);
 
-  const assetOf = (slotKey: string): MediaAssetDto | null => {
-    const id = media.value[slotKey];
-    return typeof id === 'string' ? (assets.value.get(id) ?? null) : null;
+  // The rule of each slot's range field (items: the same field in every entry).
+  const rules = new Map<string, RangeRule>();
+  for (const slot of template.mediaSlots) {
+    if (slot.items?.range !== undefined) {
+      const suffix = `.0.${slot.items.range}`;
+      const field = itemFields(schema, slot.items.field, 0, 'video').find((candidate) =>
+        candidate.path.endsWith(suffix),
+      );
+      const endSec = field?.kind === 'custom' ? field.defaults['endSec'] : undefined;
+      rules.set(slot.key, ruleOf(field, typeof endSec === 'number' ? endSec : undefined));
+    } else if (slot.range !== undefined) {
+      const path = slot.range;
+      const field = fields.find((candidate) => candidate.path === path);
+      rules.set(slot.key, ruleOf(field, rangeAt(defaults, path)?.endSec));
+    }
+  }
+
+  const targetsOf = (slot: MediaSlot): RangeTarget[] => {
+    const rule = rules.get(slot.key);
+    if (!rule) return [];
+    return slotIds(media.value[slot.key]).flatMap((id, index) => {
+      const asset = assets.value.get(id);
+      const path = slotRangePath(slot, index);
+      return asset?.kind === 'video' && path !== undefined
+        ? [
+            {
+              path,
+              asset,
+              rule,
+              item: slot.items?.range !== undefined,
+              lengthPath: slotItemLengthPath(slot, index),
+            },
+          ]
+        : [];
+    });
   };
+  const targets = computed(() => template.mediaSlots.flatMap(targetsOf));
 
-  const sources = computed(() =>
-    Object.fromEntries(
-      slots.map((slot) => {
-        const asset = assetOf(slot.key);
-        return [slot.range ?? '', asset ? toSource(asset) : null];
-      }),
-    ),
+  // Single slots keep their field (null while empty); items have one field per video.
+  const sources = computed(() => {
+    const empty = template.mediaSlots.flatMap((slot) =>
+      slot.items === undefined && slot.range !== undefined ? [[slot.range, null] as const] : [],
+    );
+    return Object.fromEntries([
+      ...empty,
+      ...targets.value.map((target) => [target.path, toSource(target.asset)] as const),
+    ]);
+  });
+
+  watch(
+    targets,
+    (next, previous) => {
+      const before = new Map((previous ?? []).map((target) => [target.path, target.asset.id]));
+      for (const target of next) {
+        const durationSec = target.asset.durationSec ?? 0;
+        if (durationSec <= 0) continue;
+        const limits: VideoRangeLimits = {
+          durationSec,
+          minSec: target.rule.bounds.min,
+          maxSec: target.rule.bounds.max,
+        };
+        const current = rangeAt(values, target.path);
+        const initial = initialVideoRange(limits, target.rule.preferredSec);
+        // A newly picked video in a single slot (not the one restored with the draft) starts
+        // from the top; a list item's range travels with it.
+        const replaced =
+          !target.item && before.has(target.path) && before.get(target.path) !== target.asset.id;
+        const range = replaced ? initial : clampVideoRange(current ?? initial, limits);
+        if (!current || !isSameRange(current, range)) setFieldValue(target.path, range);
+      }
+    },
+    { immediate: true },
   );
 
-  for (const slot of slots) {
-    const path = slot.range ?? '';
-    const field = fields.find((candidate) => candidate.path === path);
-    const bounds = field?.kind === 'custom' && field.limits ? field.limits : { min: 0, max: Infinity };
-    const preferred = rangeAt(defaults, path)?.endSec ?? bounds.min;
-    watch(
-      () => {
-        const asset = assetOf(slot.key);
-        return asset ? { id: asset.id, durationSec: asset.durationSec ?? 0 } : null;
-      },
-      (video, previous) => {
-        if (!video || video.durationSec <= 0) return;
-        const limits: VideoRangeLimits = {
-          durationSec: video.durationSec,
-          minSec: bounds.min,
-          maxSec: bounds.max,
-        };
-        const current = rangeAt(values, path);
-        // A newly picked video (not the one restored with the draft) starts from the top.
-        const next =
-          previous && previous.id !== video.id
-            ? initialVideoRange(limits, preferred)
-            : clampVideoRange(current ?? initialVideoRange(limits, preferred), limits);
-        if (!current || !isSameRange(current, next)) setFieldValue(path, next);
-      },
-      { immediate: true },
-    );
-  }
+  // Item lengths follow their fragments (the trimmer, a clamp, a new video).
+  const lengths = computed(() =>
+    targets.value.flatMap((target) => {
+      const range = target.lengthPath === undefined ? null : rangeAt(values, target.path);
+      return target.lengthPath === undefined || range === null
+        ? []
+        : [{ path: target.lengthPath, sec: Math.round((range.endSec - range.startSec) * 1000) / 1000 }];
+    }),
+  );
+  watch(
+    lengths,
+    (next) => {
+      for (const length of next) {
+        if (valueAtPath(values, length.path) !== length.sec) setFieldValue(length.path, length.sec);
+      }
+    },
+    { immediate: true },
+  );
 
   return { sources };
 };

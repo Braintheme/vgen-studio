@@ -1,16 +1,22 @@
 import { watchDebounced } from '@vueuse/core';
-import type { ProjectDto, QualityPreset, StillScale, TemplateDefinition } from '@vgen/shared';
-import { computed, type ComputedRef, type ShallowRef, type WritableComputedRef } from 'vue';
+import type { PlayerHandle, ProjectDto, QualityPreset, StillScale, TemplateDefinition } from '@vgen/shared';
+import { computed, shallowRef, type ComputedRef, type ShallowRef, type WritableComputedRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { useCollapsedSections } from '@/composables/useCollapsedSections';
 import { useGroupedNotice } from '@/composables/useGroupedNotice';
+import { useSafeZones } from '@/composables/useSafeZones';
 import { findTemplateDefinition } from '@/engines/catalog';
 import type { PlayerAdapter } from '@/engines/players';
 import { visibleSections, type FormSectionSpec } from '@/lib/schema-form';
 import { ROUTE_PARAMS } from '@/lib/routes';
 import { cloneJson } from '@/lib/utils';
 import { COLLAPSED_SCOPE, DRAFT_NOTICE_TITLE } from '@/features/compose/constants';
-import type { OutputSummary, PosterPreviewView, VideoRangeSource } from '@/features/compose/types';
+import type {
+  OutputSummary,
+  PosterPreviewView,
+  SlotItemsView,
+  VideoRangeSource,
+} from '@/features/compose/types';
 import { useComposeDraft } from './useComposeDraft';
 import { useProjectDraft, type ProjectSession } from './useProjectDraft';
 import { useComposeForm } from './useComposeForm';
@@ -23,6 +29,9 @@ import { useMediaPicker, type MediaPickerState } from './useMediaPicker';
 import { useMediaSlots, type MediaSlotsState } from './useMediaSlots';
 import { usePlayerAdapter } from './usePlayerAdapter';
 import { usePosterPreview } from './usePosterPreview';
+import { useSlotItemViews, useSlotItems } from './useSlotItems';
+import { useTextLayers, type TextLayersState } from './useTextLayers';
+import { useTextStage, type TextStageState } from './useTextStage';
 import { useValidSettings } from './useValidSettings';
 
 export interface ComposeScreenReady {
@@ -37,9 +46,19 @@ export interface ComposeScreenReady {
   readonly picker: MediaPickerState;
   readonly presets: ComposePresetsState;
   readonly music: Omit<ComposeMusicState, 'previewAudio'>;
+  /** Files of list slots with item settings, by the path of their settings array. */
+  readonly slotItems: ComputedRef<Readonly<Record<string, SlotItemsView>>>;
   /** The video each `video-range` field trims, by field path. */
   readonly videoSources: ComputedRef<Readonly<Record<string, VideoRangeSource | null>>>;
   readonly player: ShallowRef<PlayerAdapter<HTMLElement> | null>;
+  /** The mounted preview player (null until it is), set by the preview panel. */
+  readonly playerHandle: ShallowRef<PlayerHandle | null>;
+  /** Shows item `index` of the list slot whose settings are at `field` (e.g. a scene). */
+  readonly showItem: (field: string, index: number) => void;
+  /** The on-frame text editor (`enabled` false for templates without text layers). */
+  readonly textLayers: TextLayersState;
+  /** The frame side of the text editor (only used when `textLayers.enabled`). */
+  readonly textStage: TextStageState;
   readonly playerUnavailable: ShallowRef<boolean>;
   readonly preview: ReturnType<typeof useComposePreview>['input'];
   readonly summary: ComputedRef<OutputSummary>;
@@ -47,6 +66,8 @@ export interface ComposeScreenReady {
   readonly quality: WritableComputedRef<QualityPreset>;
   /** Image templates: slide size (1× / 2×). */
   readonly scale: WritableComputedRef<StillScale>;
+  /** Whether the preview shows the safe zones (one switch for every template). */
+  readonly safeZones: WritableComputedRef<boolean>;
   readonly generate: () => Promise<void>;
   readonly generating: ComputedRef<boolean>;
   /** The project being edited; null in the quick flow (the template's browser draft). */
@@ -111,15 +132,24 @@ export const useComposeScreen = (
     setFieldValue: form.setFieldValue,
     report: reportDraftFix,
   });
+  // Every change of the files also moves list slots' item settings (`MediaSlot.items`).
+  const setMedia = useSlotItems({
+    template,
+    media: draft.media,
+    setMedia: draft.setMedia,
+    values: form.values,
+    setFieldValue: form.setFieldValue,
+  });
   const {
     validate: validateMedia,
     assets,
     ...media
-  } = useMediaSlots(template, draft.media, draft.setMedia, reportDraftFix, settings);
+  } = useMediaSlots(template, draft.media, setMedia, reportDraftFix, settings);
   const picker = useMediaPicker(template, draft.media, media.pick);
   const videoRanges = useComposeVideoRanges({
     template,
     sections: form.sections,
+    schema: form.schema,
     values: form.values,
     setFieldValue: form.setFieldValue,
     media: draft.media,
@@ -134,6 +164,36 @@ export const useComposeScreen = (
     tracks: music.tracks,
   });
   const player = usePlayerAdapter(template.engine);
+  const playerHandle = shallowRef<PlayerHandle | null>(null);
+  const itemFrame = (slotKey: string, index: number): number | null =>
+    template.itemFrame?.({ ...settings.value, media: draft.media.value }, slotKey, index) ?? null;
+  const scenesSlot = template.mediaSlots.find((slot) => slot.items !== undefined);
+  const textLayers = useTextLayers({
+    template,
+    schema: form.schema,
+    values: form.values,
+    setFieldValue: form.setFieldValue,
+    media: draft.media,
+    player: playerHandle,
+    frameOfScene: (index) => (scenesSlot ? itemFrame(scenesSlot.key, index) : null),
+  });
+  const showItem = (field: string, index: number): void => {
+    const slot = template.mediaSlots.find((candidate) => candidate.items?.field === field);
+    if (!slot) return;
+    if (textLayers.enabled && slot === scenesSlot) {
+      textLayers.showScene(index);
+      return;
+    }
+    const frame = itemFrame(slot.key, index);
+    if (frame === null) return;
+    playerHandle.value?.pause();
+    playerHandle.value?.seekTo(frame);
+  };
+  const textStage = useTextStage({
+    text: textLayers,
+    player: playerHandle,
+    size: computed(() => ({ width: preview.summary.value.width, height: preview.summary.value.height })),
+  });
   const poster = usePosterPreview({ template, input: preview.input, enabled: player.unavailable });
   const generation = useGenerateRender({
     template,
@@ -157,13 +217,25 @@ export const useComposeScreen = (
     presets,
     music,
     videoSources: videoRanges.sources,
+    slotItems: useSlotItemViews({
+      template,
+      schema: form.schema,
+      hidden: form.hidden,
+      media: draft.media,
+      assets,
+    }),
     player: player.adapter,
+    playerHandle,
+    showItem,
+    textLayers,
+    textStage,
     playerUnavailable: player.unavailable,
     preview: preview.input,
     summary: preview.summary,
     poster,
     quality: draft.quality,
     scale: draft.scale,
+    safeZones: useSafeZones(),
     generate: generation.generate,
     generating: generation.generating,
     project: projectDraft?.session ?? null,

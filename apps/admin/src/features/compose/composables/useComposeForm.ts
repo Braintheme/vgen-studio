@@ -17,6 +17,10 @@ export type TemplateSettings = Omit<BaseProps, 'media'>;
 
 export interface ComposeFormState extends SchemaFormState<TemplateSettings> {
   readonly sections: readonly FormSectionSpec[];
+  /** JSON Schema of the settings (input side), the sections' source. */
+  readonly schema: Readonly<Record<string, unknown>>;
+  /** Paths the form does not show. */
+  readonly hidden: readonly string[];
 }
 
 /** Section layout: base sections, the template's own groups, leftovers, then style/music. */
@@ -55,5 +59,10 @@ export const useComposeForm = (
     ...(template.ui?.hiddenFields ?? []),
   ];
   const form = useSchemaForm(template.settingsSchema, { ...initialSettings });
-  return { ...form, sections: buildFormSections(schema, layoutFor(template, schema), hidden) };
+  return {
+    ...form,
+    schema,
+    hidden,
+    sections: buildFormSections(schema, layoutFor(template, schema), hidden),
+  };
 };

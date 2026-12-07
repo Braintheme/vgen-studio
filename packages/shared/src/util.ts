@@ -55,6 +55,18 @@ export const isDeepEqual = (a: unknown, b: unknown): boolean => {
   return false;
 };
 
-/** Value at a dot path (`params.clip.startSec`), or undefined. */
+const INDEX = /^\d+$/;
+
+/** Value at a dot path (`params.clip.startSec`, `params.scenes.2.clip`: list items by index), or undefined. */
 export const valueAtPath = (root: unknown, path: string): unknown =>
-  path.split('.').reduce<unknown>((node, key) => (isPlainObject(node) ? node[key] : undefined), root);
+  path
+    .split('.')
+    .reduce<unknown>(
+      (node, key) =>
+        isPlainObject(node)
+          ? node[key]
+          : Array.isArray(node) && INDEX.test(key)
+            ? (node as readonly unknown[])[Number(key)]
+            : undefined,
+      root,
+    );

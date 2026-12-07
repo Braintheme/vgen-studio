@@ -58,6 +58,12 @@ export const router = createRouter({
           meta: { title: 'Media' },
           component: () => import('@/features/media/views/MediaView.vue'),
         },
+        {
+          name: ROUTE_NAMES.settings,
+          path: ROUTE_PATHS.settings,
+          meta: { title: 'Settings' },
+          component: () => import('@/features/settings/views/SettingsView.vue'),
+        },
       ],
     },
   ],

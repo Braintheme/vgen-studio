@@ -48,6 +48,18 @@ export class WorkerUnavailableError extends AppError {
   }
 }
 
+export class RateLimitedError extends AppError {
+  constructor(message: string) {
+    super('RATE_LIMITED', 429, message);
+  }
+}
+
+export class UpstreamFailedError extends AppError {
+  constructor(message: string) {
+    super('UPSTREAM_FAILED', 502, message);
+  }
+}
+
 /** Standard Schema / zod issue -> API error detail with a dot path. */
 export const issueToDetail = (
   issue: {

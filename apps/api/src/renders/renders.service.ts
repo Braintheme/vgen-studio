@@ -3,6 +3,8 @@ import type { MediaAssetEntity, RenderJobEntity } from '@vgen/db';
 import {
   buildOutputFileName,
   parseTemplateProps,
+  slotAccepts,
+  withItemLengths,
   type StillScale,
   type BaseProps,
   type CreateRenderResponse,
@@ -226,11 +228,19 @@ export class RendersService {
 
   private async submit(
     template: TemplateDefinition,
-    props: BaseProps,
+    parsedProps: BaseProps,
     quality: QualityPreset,
     requestedScale: StillScale,
     { presetId, projectId }: { presetId: string | null; projectId: string | null },
   ): Promise<CreateRenderResponse> {
+    const infos = await this.media.infoMap(
+      template.mediaSlots.flatMap((slot) => asList(parsedProps.media[slot.key])),
+    );
+    // A video scene lasts as long as its fragment, also when the editor never set it.
+    const props = withItemLengths(template.mediaSlots, parsedProps, (assetId) => {
+      const info = infos.get(assetId);
+      return info?.kind === 'video' ? (info.durationSec ?? 0) : null;
+    });
     if (!template.formats.includes(props.format)) {
       throw new ValidationFailedError(`Template "${template.id}" does not support format ${props.format}`, [
         { path: 'props.format', message: `Supported: ${template.formats.join(', ')}` },
@@ -238,7 +248,7 @@ export class RendersService {
     }
     const stills = template.output === 'stills';
     const warnings = [
-      ...(await this.checkMedia(template, props)),
+      ...this.checkMedia(template, props, infos),
       // Image outputs have no audio.
       ...(stills ? [] : await this.checkMusic(props)),
     ];
@@ -309,9 +319,11 @@ export class RendersService {
   }
 
   /** Every referenced asset must exist and fit its slot; template checks become warnings. */
-  private async checkMedia(template: TemplateDefinition, props: BaseProps): Promise<readonly MediaWarning[]> {
-    const ids = template.mediaSlots.flatMap((slot) => asList(props.media[slot.key]));
-    const infos = await this.media.infoMap(ids);
+  private checkMedia(
+    template: TemplateDefinition,
+    props: BaseProps,
+    infos: ReadonlyMap<string, MediaInfo>,
+  ): readonly MediaWarning[] {
     const problems: { path: string; message: string }[] = [];
     const bySlot: Record<string, MediaInfo | MediaInfo[] | null> = {};
     for (const slot of template.mediaSlots) {
@@ -319,7 +331,7 @@ export class RendersService {
         const info = infos.get(assetId);
         const path = slot.multiple ? `props.media.${slot.key}.${index}` : `props.media.${slot.key}`;
         if (!info) problems.push({ path, message: `Media "${assetId}" not found` });
-        else if (info.kind !== slot.kind)
+        else if (!slotAccepts(slot.kind, info.kind))
           problems.push({ path, message: `Expected ${slot.kind}, got ${info.kind}` });
         return info;
       });

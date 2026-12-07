@@ -1,12 +1,17 @@
 import type {
   FilmstripDto,
+  LookPresetId,
   MediaAssetDto,
   MediaSlotGroup,
   MediaWarning,
   MusicTrackDto,
   SlotMediaKind,
+  StockProviderId,
   TemplateOutput,
+  TextLook,
 } from '@vgen/shared';
+import type { FieldSpec } from '@/lib/schema-form';
+import type { StageBox } from '@/lib/text-stage';
 import type { WaveformSource } from '@/lib/waveform-region';
 
 /** Everything a media slot card shows. */
@@ -95,18 +100,15 @@ export interface MediaPickerGroup {
 export interface MediaPickerSlot {
   readonly key: string;
   readonly label: string;
-  readonly kind: 'image' | 'video';
+  readonly kind: SlotMediaKind;
   /** How many files can still go in (1 for a single slot: it is replaced; 2 for a pair). */
   readonly room: number;
   /** Two picked files fill the pair (before / after) by file name. */
   readonly paired: boolean;
 }
 
-/** How the picker shows the library: numbered pages, or one list that grows as it scrolls. */
-export type LibraryPaging = 'pages' | 'scroll';
-
-/** The picker's two tabs, as in WordPress: the library first, uploading next to it. */
-export type PickerTab = 'library' | 'upload';
+/** The picker's tabs, as in WordPress: the library first, uploading next to it, then stock services. */
+export type PickerTab = 'library' | 'upload' | StockProviderId;
 
 export interface PickerOption {
   readonly value: string;
@@ -115,3 +117,63 @@ export interface PickerOption {
 
 /** The media dialog's type filter: the slot's kind by default, or every file. */
 export type PickerKindFilter = 'image' | 'video' | 'all';
+
+/** One file of a list slot with item settings, and the fields of its entry. */
+export interface SlotItemView {
+  readonly index: number;
+  readonly assetId: string;
+  readonly kind: 'image' | 'video';
+  readonly name: string;
+  readonly thumbUrl: string | null;
+  readonly durationSec: number | null;
+  /** Fields of this item's entry (settings for the other kind of file left out). */
+  readonly fields: readonly FieldSpec[];
+}
+
+/** A list slot's items, for the `slot-items` widget of its settings array. */
+export interface SlotItemsView {
+  readonly slotKey: string;
+  readonly slotLabel: string;
+  readonly items: readonly SlotItemView[];
+}
+
+/** A layer the text editor can select in the active scene. */
+export interface TextLayerTab {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** The text inspector's view of the selected layer of the active scene. */
+export interface TextInspectorView {
+  /** The active scene (0-based) and how many there are. */
+  readonly scene: number;
+  readonly sceneCount: number;
+  readonly tabs: readonly TextLayerTab[];
+  readonly layerId: string;
+  readonly look: TextLook;
+  readonly text: string;
+  /** The block's text is its own; the call to action and the brand tag have their own fields. */
+  readonly textEditable: boolean;
+  readonly isBlock: boolean;
+  readonly canAddBlock: boolean;
+  /** The darkening under this scene's text. */
+  readonly scrim: number;
+  /** The ready-made look every scene's main text has, if any. */
+  readonly preset: LookPresetId | null;
+  /** The main text's accent colour (the whole video's accent). */
+  readonly accent: string;
+  /** The text has Cyrillic letters the chosen font does not draw (a fallback font shows them). */
+  readonly missingGlyphs: boolean;
+  /** A note under the layer's text (e.g. where the call to action shows). */
+  readonly note: string | null;
+}
+
+/** A text layer on the frame, measured in composition pixels. */
+export interface StageLayerView {
+  readonly id: string;
+  /** The scene the layer belongs to. */
+  readonly scene: number;
+  /** The positioned row (its width is the layer's) and the visible box inside. */
+  readonly row: StageBox;
+  readonly box: StageBox;
+}

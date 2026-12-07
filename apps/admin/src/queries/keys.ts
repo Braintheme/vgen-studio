@@ -8,10 +8,15 @@ import type {
   RenderDaysQuery,
   RenderListQuery,
   RenderReadyQuery,
+  StockProviderId,
+  StockSearchQuery,
 } from '@vgen/shared';
 
 /** A library listing without its page (the infinite list asks for pages itself). */
 export type MediaLibraryInfiniteQuery = Omit<MediaLibraryQuery, 'page'>;
+
+/** A stock search without its page (the growing list asks for pages itself). */
+export type StockInfiniteQuery = Omit<StockSearchQuery, 'page'>;
 
 /** Query key factory: the only place cache keys are spelled out. */
 export const queryKeys = {
@@ -63,6 +68,17 @@ export const queryKeys = {
   previews: {
     all: ['previews'] as const,
     frame: (request: CreatePreviewRequest) => [...queryKeys.previews.all, request] as const,
+  },
+  settings: {
+    pixabay: ['settings', 'pixabay'] as const,
+  },
+  stock: {
+    all: ['stock'] as const,
+    provider: (provider: StockProviderId) => [...queryKeys.stock.all, provider] as const,
+    search: (provider: StockProviderId, query: StockSearchQuery) =>
+      [...queryKeys.stock.provider(provider), 'search', query] as const,
+    infinite: (provider: StockProviderId, query: StockInfiniteQuery, startPage: number) =>
+      [...queryKeys.stock.provider(provider), 'infinite', query, startPage] as const,
   },
   presets: {
     all: ['presets'] as const,

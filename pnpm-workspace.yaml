@@ -82,6 +82,23 @@ catalog:
   '@fontsource/anton': 5.3.0
   '@fontsource-variable/league-gothic': 5.3.0
   '@fontsource-variable/jetbrains-mono': 5.3.0
+  # Extra families, opt-in per template (`EXTRA_FONTS`; marketing templates)
+  '@fontsource/poppins': 5.3.0
+  '@fontsource-variable/dm-sans': 5.3.0
+  '@fontsource-variable/league-spartan': 5.3.0
+  '@fontsource-variable/outfit': 5.3.0
+  '@fontsource-variable/rubik': 5.3.0
+  '@fontsource/archivo-black': 5.3.0
+  '@fontsource/righteous': 5.3.0
+  '@fontsource/dm-serif-display': 5.3.0
+  '@fontsource-variable/fraunces': 5.3.0
+  '@fontsource/abril-fatface': 5.3.0
+  '@fontsource-variable/lora': 5.3.0
+  '@fontsource-variable/caveat': 5.3.0
+  '@fontsource-variable/dancing-script': 5.3.0
+  '@fontsource/pacifico': 5.3.0
+  '@fontsource/lobster': 5.3.0
+  '@fontsource/permanent-marker': 5.3.0
 
   # Admin
   # @tanstack/vue-table stays on v8: shadcn-vue's Data Table is built on the v8 API (v9 is a rewrite).

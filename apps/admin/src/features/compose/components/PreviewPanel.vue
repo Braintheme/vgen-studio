@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { Sparkles } from '@lucide/vue';
-import type { PlayerAdapter, PlayerInput, QualityPreset, StillScale } from '@vgen/shared';
+import { Sparkles, SquareDashed } from '@lucide/vue';
+import type { PlayerAdapter, PlayerHandle, PlayerInput, QualityPreset, StillScale } from '@vgen/shared';
 import { computed } from 'vue';
 import PlayerHost from '@/components/common/PlayerHost.vue';
+import SafeZonesOverlay from '@/components/common/SafeZonesOverlay.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Toggle } from '@/components/ui/toggle';
 import { formatDuration } from '@/lib/format';
 import { QUALITY_OPTIONS, SCALE_OPTIONS } from '@/features/compose/constants';
 import type { OutputSummary, PosterPreviewView } from '@/features/compose/types';
@@ -24,10 +26,19 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   generate: [];
+  /** The mounted player (null once gone), for seeking from elsewhere on the screen. */
+  player: [handle: PlayerHandle | null];
 }>();
 
 const quality = defineModel<QualityPreset>('quality', { required: true });
 const scale = defineModel<StillScale>('scale', { required: true });
+/** Bands where a social app covers the frame, over the player. */
+const safeZones = defineModel<boolean>('safeZones', { required: true });
+
+defineSlots<{
+  /** Over the player's frame (e.g. an on-frame editor): positioned against the player. */
+  stage?: () => unknown;
+}>();
 
 const stills = computed(() => props.summary.output === 'stills');
 
@@ -46,7 +57,18 @@ const toScale = (raw: unknown): void => {
 <template>
   <Card class="gap-4 py-4">
     <CardContent class="grid gap-4 px-4">
-      <PlayerHost v-if="adapter" :adapter="adapter" :input="input" />
+      <div v-if="adapter" class="relative">
+        <PlayerHost :adapter="adapter" :input="input" @handle="(handle) => emit('player', handle)" />
+        <!-- The frame is the top of the player (an image template's pager sits under it). -->
+        <div
+          v-if="safeZones"
+          class="pointer-events-none absolute inset-x-0 top-0 overflow-hidden rounded-t-lg"
+          :style="{ aspectRatio: `${summary.width} / ${summary.height}` }"
+        >
+          <SafeZonesOverlay :width="summary.width" :height="summary.height" />
+        </div>
+        <slot name="stage" />
+      </div>
       <PosterFramePreview v-else-if="playerUnavailable" :poster="poster" />
       <Skeleton v-else class="aspect-[9/16] w-full" />
 
@@ -102,6 +124,15 @@ const toScale = (raw: unknown): void => {
             }}</SelectItem>
           </SelectContent>
         </Select>
+        <Toggle
+          v-if="adapter"
+          v-model="safeZones"
+          variant="outline"
+          aria-label="Safe zones"
+          title="Safe zones: where a social app's buttons and captions cover the frame"
+        >
+          <SquareDashed />
+        </Toggle>
         <Button :disabled="generating" @click="emit('generate')">
           <Sparkles /> {{ generating ? 'Queuing…' : 'Generate' }}
         </Button>

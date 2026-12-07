@@ -3,16 +3,22 @@ import DataTablePagination from '@/components/common/DataTablePagination.vue';
 import ErrorState from '@/components/common/ErrorState.vue';
 import MediaLibraryGrid from '@/components/common/MediaLibraryGrid.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
+import StockBrowser from '@/components/common/stock/StockBrowser.vue';
+import StockPreviewDialog from '@/components/common/stock/StockPreviewDialog.vue';
+import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/format';
 import MediaCleanupDialog from '@/features/media/components/MediaCleanupDialog.vue';
 import MediaGroupHeader from '@/features/media/components/MediaGroupHeader.vue';
 import MediaGroupsGrid from '@/features/media/components/MediaGroupsGrid.vue';
 import MediaLibraryToolbar from '@/features/media/components/MediaLibraryToolbar.vue';
+import MediaStockDialog from '@/features/media/components/MediaStockDialog.vue';
 import MediaSelectionBar from '@/features/media/components/MediaSelectionBar.vue';
 import MediaUploadButton from '@/features/media/components/MediaUploadButton.vue';
 import { useMediaCleanup } from '@/features/media/composables/useMediaCleanup';
 import { useMediaGroups } from '@/features/media/composables/useMediaGroups';
 import { useMediaLibrary } from '@/features/media/composables/useMediaLibrary';
+import { useMediaStock } from '@/features/media/composables/useMediaStock';
+import { STOCK_SOURCES } from '@/lib/stock';
 import { useMediaUpload } from '@/features/media/composables/useMediaUpload';
 
 const library = useMediaLibrary();
@@ -43,6 +49,8 @@ const {
 } = groups;
 const uploader = useMediaUpload(library);
 const { progress: uploadProgress } = uploader;
+const stockDialog = useMediaStock();
+const { browser: stock, source: stockSource } = stockDialog;
 </script>
 
 <template>
@@ -51,6 +59,13 @@ const { progress: uploadProgress } = uploader;
     description="Every uploaded photo and video. Group files (e.g. a preset's settings screenshots) to add them to a project in one go."
   >
     <template #actions>
+      <Button
+        v-for="source in STOCK_SOURCES"
+        :key="source.id"
+        variant="outline"
+        @click="stockDialog.openFor(source.id)"
+        >{{ source.label }}</Button
+      >
       <MediaUploadButton :progress="uploadProgress" @files="uploader.upload" />
     </template>
   </PageHeader>
@@ -126,5 +141,43 @@ const { progress: uploadProgress } = uploader;
     :busy="cleanupBusy"
     @check="cleanup.checkCleanup"
     @confirm="cleanup.runCleanup"
+  />
+
+  <MediaStockDialog v-model:open="stockDialog.open.value" :source-label="stockSource?.label ?? ''">
+    <StockBrowser
+      v-model:type="stock.type.value"
+      v-model:search="stock.search.value"
+      v-model:orientation="stock.orientation.value"
+      v-model:page="stock.page.value"
+      :configured="stock.configured.value"
+      :source-label="stockSource?.label ?? ''"
+      :credit="stockSource?.credit ?? ''"
+      :types="stock.types.value"
+      :tiles="stock.tiles.value"
+      :loading="stock.loading.value"
+      :loading-more="stock.loadingMore.value"
+      :error="stock.error.value?.message ?? null"
+      :total="stock.total.value"
+      :paging="stock.paging.value"
+      :page-count="stock.pageCount.value"
+      :has-more="stock.hasMore.value"
+      :selectable="false"
+      @preview="stock.openPreview"
+      @trim="(tile) => stock.openPreview(tile, 'fragment')"
+      @add="(tile) => stockDialog.add(tile)"
+      @load-more="stock.loadMore"
+      @to-latest="stock.toLatest"
+    />
+  </MediaStockDialog>
+  <StockPreviewDialog
+    v-model:mode="stock.previewMode.value"
+    :tile="stock.preview.value"
+    :can-previous="stock.canPrevious.value"
+    :can-next="stock.canNext.value"
+    :source-label="stockSource?.label ?? ''"
+    :selectable="false"
+    @close="stock.closePreview"
+    @step="stock.step"
+    @add="(tile, fragment) => stockDialog.add(tile, fragment ?? undefined)"
   />
 </template>

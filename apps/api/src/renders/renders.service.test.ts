@@ -115,6 +115,30 @@ const request = (props: Record<string, unknown>, extra: { presetId?: string | nu
 });
 
 describe('RendersService.create', () => {
+  it('renders a video scene as long as its fragment, also when the length was not mirrored', async () => {
+    const clip: MediaInfo = {
+      ...image(AFTER, 1920, 1080),
+      kind: 'video',
+      mime: 'video/mp4',
+      durationSec: 5,
+    };
+    const { service, saved } = setup(
+      new Map<string, MediaInfo>([
+        [BEFORE, image(BEFORE)],
+        [AFTER, clip],
+      ]),
+    );
+    await service.create({
+      ...request({
+        media: { scenes: [BEFORE, AFTER] },
+        params: { scenes: [{ durationSec: 2 }, { durationSec: 8, clip: { startSec: 1.5, endSec: 9 } }] },
+      }),
+      templateId: 'marketing-reel',
+    });
+    const props = saved().props as { params: { scenes: { durationSec: number }[] } };
+    expect(props.params.scenes.map((scene) => scene.durationSec)).toEqual([2, 3.5]);
+  });
+
   it('stores a full props snapshot, enqueues with the job id and announces it', async () => {
     const { service, repository, queue, saved } = setup();
     const result = await service.create(

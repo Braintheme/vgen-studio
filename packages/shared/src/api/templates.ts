@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { FormatSchema } from '../formats.js';
 import { TEMPLATE_OUTPUTS } from '../template/definition.js';
+import { SLOT_MEDIA_KINDS } from '../template/media-slots.js';
 
 export const MediaSlotDtoSchema = z.object({
   key: z.string(),
-  kind: z.enum(['image', 'video']),
+  /** `visual`: photos and videos, item by item. */
+  kind: z.enum(SLOT_MEDIA_KINDS),
   label: z.string(),
   description: z.string().optional(),
   required: z.boolean(),
@@ -13,6 +15,10 @@ export const MediaSlotDtoSchema = z.object({
     .optional(),
   multiple: z.object({ min: z.number().int(), max: z.number().int() }).optional(),
   group: z.object({ size: z.number().int(), labels: z.array(z.string()) }).optional(),
+  /** Each item's settings: one entry per item in the array at `field` (see `MediaSlotItems`). */
+  items: z
+    .object({ field: z.string(), range: z.string().optional(), length: z.string().optional() })
+    .optional(),
 });
 
 export const UiHintsDtoSchema = z.object({

@@ -8,6 +8,10 @@ import { beforeAfterCardTemplate } from './before-after-card/manifest.js';
 import { BeforeAfterCarousel } from './before-after-carousel/BeforeAfterCarousel.js';
 import { beforeAfterCarouselTemplate } from './before-after-carousel/manifest.js';
 import { BeforeAfter } from './before-after/BeforeAfter.js';
+import { MarketingReel } from './marketing-reel/MarketingReel.js';
+import { marketingReelTemplate } from './marketing-reel/manifest.js';
+import { MarketingSlides } from './marketing-slides/MarketingSlides.js';
+import { marketingSlidesTemplate } from './marketing-slides/manifest.js';
 import { PaletteGrade } from './palette-grade/PaletteGrade.js';
 import { photoNestZoomableTemplate } from './photo-nest-zoomable/manifest.js';
 import { PhotoNestZoomable } from './photo-nest-zoomable/PhotoNestZoomable.js';
@@ -46,6 +50,8 @@ export const REMOTION_TEMPLATES: readonly RemotionTemplateEntry[] = [
   entry(beforeAfterCarouselTemplate, BeforeAfterCarousel),
   entry(photoPairCrossTemplate, PhotoPairCross),
   entry(photoNestZoomableTemplate, PhotoNestZoomable),
+  entry(marketingReelTemplate, MarketingReel),
+  entry(marketingSlidesTemplate, MarketingSlides),
 ];
 
 export const findRemotionTemplate = (templateId: string): RemotionTemplateEntry | undefined =>

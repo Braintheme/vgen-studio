@@ -2,6 +2,7 @@ export * from './errors.js';
 export * from './fonts.js';
 export * from './formats.js';
 export * from './ids.js';
+export * from './safe-zones.js';
 export * from './util.js';
 
 export * from './schema/base.js';
@@ -31,3 +32,4 @@ export * from './render/status.js';
 
 export * from './api/index.js';
 export * from './props/sanitize.js';
+export * from './text-layers/index.js';

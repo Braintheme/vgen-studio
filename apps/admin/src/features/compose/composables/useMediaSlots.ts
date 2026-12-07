@@ -1,6 +1,7 @@
 import {
   isSlotOff,
   isSlotRequired,
+  slotAccepts,
   type MediaAssetDto,
   type MediaInfo,
   type MediaWarning,
@@ -8,6 +9,7 @@ import {
 } from '@vgen/shared';
 import { computed, reactive, watch, type ComputedRef, type Ref } from 'vue';
 import { useNotify } from '@/composables/useNotify';
+import { slotIds } from '@/lib/slot-items';
 import { compareFileNames } from '@/lib/file-names';
 import { orderByName, pairOf } from '@/lib/media-pairs';
 import { useMediaAssets, useUploadMediaMutation } from '@/queries/media';
@@ -45,9 +47,6 @@ export interface MediaSlotsState {
 /** Shown on a slot whose setting is off: its files stay but do not reach the video. */
 const SLOT_OFF_NOTE = 'Turned off: not used';
 
-const idsOf = (value: DraftMedia[string] | undefined): string[] =>
-  value === null || value === undefined ? [] : typeof value === 'string' ? [value] : [...value];
-
 const toInfo = (asset: MediaAssetDto): MediaInfo => ({
   assetId: asset.id,
   kind: asset.kind,
@@ -73,15 +72,15 @@ export const useMediaSlots = (
   const uploads = reactive(new Map<string, number>());
   const errors = reactive(new Map<string, string>());
 
-  const allIds = computed(() => template.mediaSlots.flatMap((slot) => idsOf(media.value[slot.key])));
+  const allIds = computed(() => template.mediaSlots.flatMap((slot) => slotIds(media.value[slot.key])));
   const { assets, missingIds } = useMediaAssets(allIds);
 
   // Drafts may point at media deleted since, or at a file of the wrong kind: drop those.
   const kindMismatches = computed(() =>
     template.mediaSlots.flatMap((slot) =>
-      idsOf(media.value[slot.key]).filter((id) => {
+      slotIds(media.value[slot.key]).filter((id) => {
         const asset = assets.value.get(id);
-        return asset !== undefined && asset.kind !== slot.kind;
+        return asset !== undefined && !slotAccepts(slot.kind, asset.kind);
       }),
     ),
   );
@@ -120,7 +119,7 @@ export const useMediaSlots = (
         group: slot.group ?? null,
         paired: !slot.multiple && pairOf(template.ui?.slotActions, slot.key) !== null,
         accept: ACCEPT_BY_SLOT_KIND[slot.kind],
-        assets: idsOf(media.value[slot.key])
+        assets: slotIds(media.value[slot.key])
           .map((id) => assets.value.get(id))
           .filter((asset): asset is MediaAssetDto => asset !== undefined),
         uploadProgress: uploads.get(slot.key) ?? null,
@@ -134,7 +133,7 @@ export const useMediaSlots = (
       id: `${action.type}-${index}`,
       label: action.label,
       slots: action.slots,
-      enabled: action.slots.some((key) => idsOf(media.value[key]).length > 0),
+      enabled: action.slots.some((key) => slotIds(media.value[key]).length > 0),
     })),
   );
 
@@ -142,7 +141,7 @@ export const useMediaSlots = (
     if (!template.checkMedia) return [];
     const infos = Object.fromEntries(
       template.mediaSlots.map((slot) => {
-        const found = idsOf(media.value[slot.key])
+        const found = slotIds(media.value[slot.key])
           .map((id) => assets.value.get(id))
           .filter((asset): asset is MediaAssetDto => asset !== undefined)
           .map(toInfo);
@@ -191,7 +190,7 @@ export const useMediaSlots = (
       return;
     }
     // Only what fits is uploaded: a list slot keeps up to `max`, a single slot one file.
-    const room = slot.multiple ? Math.max(0, slot.multiple.max - idsOf(media.value[slotKey]).length) : 1;
+    const room = slot.multiple ? Math.max(0, slot.multiple.max - slotIds(media.value[slotKey]).length) : 1;
     // Grouped slots (before/after pairs) take each upload in file name order.
     const ordered = slot.group ? [...files].sort((a, b) => compareFileNames(a.name, b.name)) : files;
     const accepted = ordered.slice(0, room);
@@ -213,7 +212,7 @@ export const useMediaSlots = (
       });
       const ids = uploaded.map((asset) => asset.id);
       const next = slot.multiple
-        ? [...idsOf(media.value[slotKey]), ...ids].slice(0, slot.multiple.max)
+        ? [...slotIds(media.value[slotKey]), ...ids].slice(0, slot.multiple.max)
         : (ids[0] ?? null);
       setMedia({ ...media.value, [slotKey]: next });
     } catch (error) {
@@ -234,7 +233,7 @@ export const useMediaSlots = (
       setMedia({ ...media.value, [pair[0]]: first, [pair[1]]: second });
       return;
     }
-    const current = idsOf(media.value[slotKey]);
+    const current = slotIds(media.value[slotKey]);
     const next = slot.multiple
       ? [...current, ...ids.filter((id) => !current.includes(id))].slice(0, slot.multiple.max)
       : (ids[0] ?? null);
@@ -256,10 +255,10 @@ export const useMediaSlots = (
       });
     },
     removeAt: (slotKey, index) => {
-      setMedia({ ...media.value, [slotKey]: idsOf(media.value[slotKey]).filter((_, i) => i !== index) });
+      setMedia({ ...media.value, [slotKey]: slotIds(media.value[slotKey]).filter((_, i) => i !== index) });
     },
     move: (slotKey, from, to) => {
-      const ids = idsOf(media.value[slotKey]);
+      const ids = slotIds(media.value[slotKey]);
       const [moved] = ids.splice(from, 1);
       if (moved === undefined || to < 0 || to > ids.length) return;
       ids.splice(to, 0, moved);
@@ -267,13 +266,13 @@ export const useMediaSlots = (
     },
     sortByName: (slotKey) => {
       const nameOf = (id: string): string => assets.value.get(id)?.originalName ?? '';
-      const ids = idsOf(media.value[slotKey]).sort((a, b) => compareFileNames(nameOf(a), nameOf(b)));
+      const ids = slotIds(media.value[slotKey]).sort((a, b) => compareFileNames(nameOf(a), nameOf(b)));
       setMedia({ ...media.value, [slotKey]: ids });
     },
     swapInGroup: (slotKey, index) => {
       const size = template.mediaSlots.find((slot) => slot.key === slotKey)?.group?.size;
       if (!size) return;
-      const ids = idsOf(media.value[slotKey]);
+      const ids = slotIds(media.value[slotKey]);
       const start = index - (index % size);
       // Mirror position in the group: in a pair, the other item.
       const partner = start + (size - 1 - (index - start));
@@ -295,7 +294,7 @@ export const useMediaSlots = (
     validate: () => {
       let valid = true;
       for (const slot of template.mediaSlots) {
-        if (isSlotRequired(slot, settings.value) && idsOf(media.value[slot.key]).length === 0) {
+        if (isSlotRequired(slot, settings.value) && slotIds(media.value[slot.key]).length === 0) {
           errors.set(slot.key, `${slot.label} is required`);
           valid = false;
         }

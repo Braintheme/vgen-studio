@@ -18,6 +18,7 @@ const item = (id: string, overrides: Partial<MediaLibraryItemDto> = {}): MediaLi
   thumbUrl: null,
   peaksUrl: null,
   video: null,
+  source: null,
   renderCount: 0,
   projectCount: 0,
   groupCount: 0,

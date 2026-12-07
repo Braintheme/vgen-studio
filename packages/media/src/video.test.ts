@@ -4,7 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clipSize, cutVideoClip, fitShortSide, makeFilmstrip, makeVideoProxy, probeVideo } from './video.js';
+import {
+  clipSize,
+  cutVideoClip,
+  fitShortSide,
+  makeFilmstrip,
+  makeVideoProxy,
+  probeVideo,
+  trimVideo,
+} from './video.js';
 
 const hasFfmpeg = (() => {
   try {
@@ -85,5 +93,14 @@ describe.skipIf(!hasFfmpeg)('video processing', () => {
     const info = await probeVideo(clip);
     expect(info).toMatchObject({ width: 320, height: 180, fps: 30, hasAudio: false });
     expect(info?.durationSec).toBeCloseTo(2, 1);
+  });
+
+  it('trims a part of a video at the source size', async () => {
+    const part = path.join(dir, 'part.mp4');
+    await trimVideo(source, part, { startSec: 0.5, durationSec: 1.5 });
+    const info = await probeVideo(part);
+    const original = await probeVideo(source);
+    expect(info).toMatchObject({ width: original?.width, height: original?.height });
+    expect(info?.durationSec).toBeCloseTo(1.5, 1);
   });
 });

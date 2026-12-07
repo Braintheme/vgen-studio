@@ -1,11 +1,22 @@
-import type { MediaAssetDto, TemplateDefinition } from '@vgen/shared';
+import {
+  slotAccepts,
+  slotFileKinds,
+  type MediaAssetDto,
+  type MediaKind,
+  type StockFragment,
+  type StockMediaType,
+  type TemplateDefinition,
+} from '@vgen/shared';
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { useDraftMediaUsage } from '@/composables/useDraftMediaUsage';
 import { useNotify } from '@/composables/useNotify';
+import { useStockBrowser, type StockBrowserState } from '@/composables/useStockBrowser';
+import { SLOT_KIND_NOUNS } from '@/lib/media-kinds';
 import { toMediaTiles } from '@/lib/media-library';
 import { orderByName, pairOf } from '@/lib/media-pairs';
 import { rangeSelect } from '@/lib/range-select';
-import type { MediaTileView } from '@/lib/ui-types';
+import { DEFAULT_STOCK_PROVIDER, isStockProvider } from '@/lib/stock';
+import type { MediaTileView, StockTileView } from '@/lib/ui-types';
 import { useUploadMediaMutation } from '@/queries/media';
 import { useMediaGroupsQuery } from '@/queries/media-groups';
 import type { DraftMedia } from '@/stores/compose-draft';
@@ -19,6 +30,12 @@ export interface MediaPickerState {
   readonly tab: Ref<PickerTab>;
   /** Filters, pages and "Load more" of the library tab. */
   readonly browser: LibraryBrowserState;
+  /** The stock tab on screen (Pixabay, …): search in the slot's kinds. */
+  readonly stock: StockBrowserState;
+  /** Imports a stock result (or a part of a video) and selects it like a library file. */
+  readonly addStock: (tile: StockTileView, fragment?: StockFragment) => Promise<void>;
+  /** Selects or unselects a stock result that is in the library already. */
+  readonly toggleStock: (tile: StockTileView) => void;
   /** Tiles on screen (with the selection). */
   readonly tiles: ComputedRef<readonly MediaTileView[]>;
   readonly selectedCount: ComputedRef<number>;
@@ -40,8 +57,6 @@ export interface MediaPickerState {
   readonly confirm: () => void;
 }
 
-const isLibraryKind = (kind: string): kind is 'image' | 'video' => kind === 'image' || kind === 'video';
-
 /**
  * The media dialog of a slot, as in WordPress: the library first (filters, pages, "Load more"),
  * an "Upload files" tab next to it (uploads land in the library, selected). A before / after
@@ -58,16 +73,36 @@ export const useMediaPicker = (
   const selected = ref<readonly string[]>([]);
   const draftUsage = useDraftMediaUsage();
   const notify = useNotify();
-  const browser = useLibraryBrowser(() => slot.value?.kind ?? 'image', open);
+  // A slot of photos and videos lists every file.
+  const browser = useLibraryBrowser(() => {
+    const kind = slot.value?.kind ?? 'image';
+    return kind === 'visual' ? 'all' : kind;
+  }, open);
   /** The last file clicked without Shift: where a Shift-click range starts. */
   let anchor: string | null = null;
-  const otherKind = (kind: string): boolean => kind !== slot.value?.kind;
-  const KIND_NOUNS = { image: 'photos', video: 'videos' } as const;
+  const otherKind = (kind: MediaKind): boolean => !slot.value || !slotAccepts(slot.value.kind, kind);
   // Names of every file seen while the dialog is open (selected files may be on other pages).
   const names = new Map<string, string>();
   watch(browser.items, (items) => {
     items.forEach((item) => names.set(item.id, item.originalName));
   });
+  const stock = useStockBrowser({
+    provider: () => (isStockProvider(tab.value) ? tab.value : DEFAULT_STOCK_PROVIDER),
+    types: () =>
+      slotFileKinds(slot.value?.kind ?? 'image').map((kind): StockMediaType =>
+        kind === 'image' ? 'photo' : 'video',
+      ),
+    enabled: () => open.value && isStockProvider(tab.value),
+    selected: () => selected.value,
+  });
+  /** Selects a file, or unselects it when it is selected. */
+  const flip = (id: string): void => {
+    if (selected.value.includes(id)) {
+      selected.value = selected.value.filter((selectedId) => selectedId !== id);
+    } else {
+      select([id]);
+    }
+  };
   const uploadMutation = useUploadMediaMutation();
   const uploadProgress = ref<number | null>(null);
   /** Adds ids to the selection, as many as the slot takes (one slot: the last one wins). */
@@ -85,9 +120,8 @@ export const useMediaPicker = (
   const groupsQuery = useMediaGroupsQuery(() => open.value && listSlot.value);
   const groupNote = ref<string | null>(null);
   const groupFiles = (groupId: string): string[] => {
-    const kind = slot.value?.kind;
     const group = groupsQuery.data.value?.find((candidate) => candidate.id === groupId);
-    return group ? group.items.filter((item) => item.kind === kind).map((item) => item.id) : [];
+    return group ? group.items.filter((item) => !otherKind(item.kind)).map((item) => item.id) : [];
   };
 
   return {
@@ -97,15 +131,25 @@ export const useMediaPicker = (
     browser,
     tiles: computed(() => {
       if (!open.value) return [];
-      const reason = `This slot takes ${slot.value ? KIND_NOUNS[slot.value.kind] : 'other files'}`;
+      const reason = `This slot takes ${slot.value ? SLOT_KIND_NOUNS[slot.value.kind][1] : 'other files'}`;
       return toMediaTiles(browser.items.value, draftUsage.value, new Set(selected.value)).map((tile) =>
         otherKind(tile.kind) ? { ...tile, disabledReason: reason } : tile,
       );
     }),
+    stock,
+    addStock: async (tile, fragment) => {
+      const id = await stock.add(tile, fragment);
+      if (!id) return;
+      names.set(id, `${tile.provider}-${tile.id}`);
+      if (!selected.value.includes(id)) select([id]);
+      if (fragment) notify.success('Part added and selected', `${tile.tags} · by ${tile.author}`);
+    },
+    toggleStock: (tile) => {
+      if (tile.assetId) flip(tile.assetId);
+    },
     selectedCount: computed(() => selected.value.length),
     uploadProgress,
     upload: (files) => {
-      const kind = slot.value?.kind;
       if (files.length === 0 || uploadProgress.value !== null) return;
       uploadProgress.value = 0;
       uploadMutation.mutate(
@@ -117,7 +161,7 @@ export const useMediaPicker = (
         },
         {
           onSuccess: (assets: MediaAssetDto[]) => {
-            const fitting = assets.filter((asset) => asset.kind === kind);
+            const fitting = assets.filter((asset) => !otherKind(asset.kind));
             fitting.forEach((asset) => names.set(asset.id, asset.originalName));
             // The new files are the newest: the first page, with no filter hiding them.
             browser.reset();
@@ -137,7 +181,7 @@ export const useMediaPicker = (
       listSlot.value
         ? (groupsQuery.data.value ?? [])
             .map((group) => {
-              const files = group.items.filter((item) => item.kind === slot.value?.kind);
+              const files = group.items.filter((item) => !otherKind(item.kind));
               return {
                 id: group.id,
                 name: group.name,
@@ -158,13 +202,10 @@ export const useMediaPicker = (
           : null;
     },
     groupNote,
-    canBrowse: (slotKey) => {
-      const definition = template.mediaSlots.find((candidate) => candidate.key === slotKey);
-      return definition !== undefined && isLibraryKind(definition.kind);
-    },
+    canBrowse: (slotKey) => template.mediaSlots.some((candidate) => candidate.key === slotKey),
     openFor: (slotKey) => {
       const definition = template.mediaSlots.find((candidate) => candidate.key === slotKey);
-      if (!definition || !isLibraryKind(definition.kind)) return;
+      if (!definition) return;
       const value = media.value[slotKey];
       const used = Array.isArray(value) ? value.length : 0;
       const paired = !definition.multiple && pairOf(template.ui?.slotActions, slotKey) !== null;

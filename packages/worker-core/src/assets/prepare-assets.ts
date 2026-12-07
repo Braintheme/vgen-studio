@@ -2,12 +2,14 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { clipSize, createSharpToolkit, cutVideoClip, normalizePhoto, probeVideo } from '@vgen/media';
 import {
+  slotAccepts,
+  slotRangePath,
   valueAtPath,
   type BaseProps,
   type MediaSlot,
   type MediaWarning,
-  type PreparedImage,
   type PreparedMedia,
+  type PreparedMediaItem,
   type PreparedVideo,
   type ResolvedAssets,
   type ResolvedAudio,
@@ -45,18 +47,20 @@ const extensionOf = (asset: MediaAssetRecord): string => path.extname(asset.stor
 
 /** Video fragments cover the frame this many times over: headroom for zooms and punch-ins. */
 const VIDEO_OVERSAMPLE = 2;
+/** Image outputs show a clip's first frame only: a short silent piece is enough. */
+const STILLS_CLIP_SEC = 0.5;
 /** Long-side cap of a cut fragment: keeps decoding fast and memory flat (8 GB Docker). */
 const VIDEO_MAX_SIDE = 2880;
 
-const isVideo = (media: PreparedImage | PreparedVideo): media is PreparedVideo => 'kind' in media;
+const isVideo = (media: PreparedMediaItem): media is PreparedVideo => 'kind' in media;
 
-/** The `{ startSec, endSec }` a video slot points at, clamped to the video. */
+/** The `{ startSec, endSec }` a video points at (`path`: see `slotRangePath`), clamped to the video. */
 const rangeOf = (
   props: BaseProps,
-  slot: MediaSlot,
+  path: string | undefined,
   durationSec: number,
 ): { startSec: number; durationSec: number } => {
-  const value = slot.range ? valueAtPath(props, slot.range) : undefined;
+  const value = path === undefined ? undefined : valueAtPath(props, path);
   const range = (value ?? {}) as { startSec?: unknown; endSec?: unknown };
   const start = typeof range.startSec === 'number' ? range.startSec : 0;
   const end = typeof range.endSec === 'number' ? range.endSec : durationSec;
@@ -86,26 +90,29 @@ export const prepareJobAssets = async (deps: PrepareDeps, input: PrepareInput): 
 
   const prepared: Record<string, PreparedMedia> = {};
   for (const slot of template.mediaSlots) {
-    const items: PreparedImage[] = [];
-    let video: PreparedVideo | null = null;
+    const items: PreparedMediaItem[] = [];
     for (const [index, id] of asList(props.media[slot.key]).entries()) {
       throwIfCancelled(signal, jobId);
       const asset = assets.get(id);
       if (!asset) {
         throw new PermanentJobError(`Media "${id}" for slot "${slot.key}" no longer exists`);
       }
-      if (asset.kind !== slot.kind) {
+      if (asset.kind === 'audio' || !slotAccepts(slot.kind, asset.kind)) {
         throw new PermanentJobError(`Slot "${slot.key}" expects ${slot.kind}, got ${asset.kind}`);
       }
       const source = path.join(sourcesDir, `${asset.id}${extensionOf(asset)}`);
       await deps.storage.downloadTo(asset.storageKey, source);
-      if (slot.kind === 'video') {
-        video = await cutFragment(source, path.join(workDir, `${slot.key}-${index}.mp4`), {
-          props,
-          slot,
-          frame: input.frame,
-          signal,
-        });
+      if (asset.kind === 'video') {
+        items.push(
+          await cutFragment(source, path.join(workDir, `${slot.key}-${index}.mp4`), {
+            props,
+            slot,
+            rangePath: slotRangePath(slot, index),
+            frame: input.frame,
+            stills,
+            signal,
+          }),
+        );
         continue;
       }
       items.push(
@@ -118,7 +125,7 @@ export const prepareJobAssets = async (deps: PrepareDeps, input: PrepareInput): 
         }),
       );
     }
-    prepared[slot.key] = slot.kind === 'video' ? video : slot.multiple ? items : (items[0] ?? null);
+    prepared[slot.key] = slot.multiple ? items : (items[0] ?? null);
   }
 
   let media = prepared as Readonly<Record<string, PreparedMedia>>;
@@ -141,7 +148,7 @@ export const prepareJobAssets = async (deps: PrepareDeps, input: PrepareInput): 
     });
   }
 
-  const toResolved = (item: PreparedImage | PreparedVideo): ResolvedImage | ResolvedVideo =>
+  const toResolved = (item: PreparedMediaItem): ResolvedImage | ResolvedVideo =>
     isVideo(item)
       ? {
           kind: 'video',
@@ -159,8 +166,8 @@ export const prepareJobAssets = async (deps: PrepareDeps, input: PrepareInput): 
       value === null
         ? null
         : Array.isArray(value)
-          ? (value as readonly PreparedImage[]).map(toResolved)
-          : toResolved(value as PreparedImage | PreparedVideo);
+          ? (value as readonly PreparedMediaItem[]).map(toResolved)
+          : toResolved(value as PreparedMediaItem);
   }
 
   let music: ResolvedAssets['music'] = null;
@@ -192,23 +199,34 @@ export const prepareJobAssets = async (deps: PrepareDeps, input: PrepareInput): 
   return { media: resolvedMedia, music, sounds };
 };
 
-/** Cuts the slot's chosen fragment at the output fps, sized for the frame. */
+/** Cuts the chosen fragment of a video at the output fps, sized for the frame. */
 const cutFragment = async (
   source: string,
   output: string,
-  options: { props: BaseProps; slot: MediaSlot; frame: Size; signal: AbortSignal },
+  options: {
+    props: BaseProps;
+    slot: MediaSlot;
+    rangePath: string | undefined;
+    frame: Size;
+    stills: boolean;
+    signal: AbortSignal;
+  },
 ): Promise<PreparedVideo> => {
   const info = await probeVideo(source);
   if (!info) {
     throw new PermanentJobError(`Slot "${options.slot.key}": the file has no video stream`);
   }
-  const range = rangeOf(options.props, options.slot, info.durationSec);
+  const fragment = rangeOf(options.props, options.rangePath, info.durationSec);
+  const range = options.stills
+    ? { ...fragment, durationSec: Math.min(fragment.durationSec, STILLS_CLIP_SEC) }
+    : fragment;
+  const keepAudio = info.hasAudio && !options.stills;
   const size = clipSize(info, options.frame, VIDEO_OVERSAMPLE, VIDEO_MAX_SIDE);
   await cutVideoClip(source, output, {
     ...range,
     fps: options.props.fps,
     size,
-    keepAudio: info.hasAudio,
+    keepAudio,
     signal: options.signal,
   });
   return {
@@ -217,6 +235,6 @@ const cutFragment = async (
     mime: 'video/mp4',
     ...size,
     durationSec: range.durationSec,
-    hasAudio: info.hasAudio,
+    hasAudio: keepAudio,
   };
 };

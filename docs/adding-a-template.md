@@ -106,6 +106,19 @@ defaults, extra)` from `core/typography/typography-field.ts` builds one for typo
   `max` are multiples of the size), the admin labels items `3 · After`, keeps pairs on one row,
   sorts each upload by file name (`IMG_1.jpg` before `IMG_1-2.jpg`), offers "Sort by name" and a
   ⇄ button that swaps the items of a group.
+- Per-item settings of a list slot (each scene's text, duration or clip): `items: { field, range?,
+length? }` on the slot points at an array param with one entry per item (`itemFields` with
+  `forKind: 'image' | 'video'` show a field for one kind of item only). `range` names the item's
+  `videoRangeField` (the worker cuts each video item by its own range); `length` names a number
+  field the admin keeps equal to that range's length, so the template can time a video item
+  without reading the range (the API sets it too, `withItemLengths`, when a project is created
+  and when a render is queued: props from a script time video items the same way). `itemFrame(props, slotKey, index)` returns the frame that shows item
+  `index` (the admin seeks there when the item is picked in the settings). See
+  `core/scene-list` and `templates/marketing-reel`.
+- Text placed on the frame (layers, `*accent*`, plates, outline, shadow, the admin's on-frame
+  editor): use `core/scene-list` (`sceneListTexts()`, `textStyleParam()`, `scenesField()`,
+  `sceneLayersOf()`, `SceneFrame`). The editor turns on for templates whose `params.text` has the
+  `text-style` widget and keeps to the paths in `TEXT_LAYER_PATHS` (`@vgen/shared`).
 - Sounds: `soundEffectField({ label })` per cue and `soundTracks: (props) =>
 soundEffectTracks({ cue: props.params.cue })`; play them with `SoundCue` (built-in sound when
   no track is chosen). See `templates/preset-reel`.

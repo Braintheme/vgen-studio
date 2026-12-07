@@ -6,6 +6,8 @@ import {
   extractPresetProps,
   resolveTemplateDefaults,
   sanitizeMediaRefs,
+  slotAccepts,
+  withItemLengths,
   type ApiErrorDetail,
   type CreateProjectRequest,
   type CreateProjectRequestSchema,
@@ -78,7 +80,7 @@ export class ProjectsService {
       ]);
     }
     const template = this.catalog.getTemplate(templateId ?? '');
-    const settings = this.checkSettings(
+    const checked = this.checkSettings(
       template,
       deepMerge(
         deepMerge(
@@ -88,7 +90,16 @@ export class ProjectsService {
         request.settings ?? {},
       ),
     );
-    const media = await this.checkMedia(template, request.media ?? {});
+    const { media, assets } = await this.checkMedia(template, request.media ?? {});
+    // A video scene lasts as long as its fragment (the editor keeps this; a script may not).
+    const { media: _media, ...settings } = withItemLengths(
+      template.mediaSlots,
+      { ...checked, media },
+      (id) => {
+        const asset = assets.get(id);
+        return asset?.kind === 'video' ? (asset.durationSec ?? 0) : null;
+      },
+    );
     const project = await this.repository.create({
       name: request.name ?? preset?.name ?? template.name,
       templateId: template.id,
@@ -261,7 +272,10 @@ export class ProjectsService {
   }
 
   /** Known slots only, files that exist and are of the slot's kind, lists within their size. */
-  private async checkMedia(template: TemplateDefinition, input: MediaInput): Promise<ProjectEntity['media']> {
+  private async checkMedia(
+    template: TemplateDefinition,
+    input: MediaInput,
+  ): Promise<{ media: ProjectEntity['media']; assets: ReadonlyMap<string, MediaAssetEntity> }> {
     const details: ApiErrorDetail[] = [];
     const slots = new Map(template.mediaSlots.map((slot) => [slot.key, slot]));
     for (const key of Object.keys(input)) {
@@ -289,7 +303,7 @@ export class ProjectsService {
       for (const id of idsOf(value)) {
         const asset = assets.get(id);
         if (!asset) details.push({ path: `media.${slot.key}`, message: `Media "${id}" not found` });
-        else if (asset.kind !== slot.kind) {
+        else if (!slotAccepts(slot.kind, asset.kind)) {
           details.push({
             path: `media.${slot.key}`,
             message: `"${asset.originalName}" is ${asset.kind}, the slot takes ${slot.kind}`,
@@ -298,7 +312,7 @@ export class ProjectsService {
       }
     }
     if (details.length > 0) throw new ValidationFailedError('Media do not fit the template', details);
-    return sanitizeMediaRefs(template, input) as ProjectEntity['media'];
+    return { media: sanitizeMediaRefs(template, input) as ProjectEntity['media'], assets };
   }
 
   private async require(id: string): Promise<ProjectEntity> {

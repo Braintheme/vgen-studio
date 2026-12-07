@@ -1,5 +1,10 @@
 import type { MediaAssetEntity } from '@vgen/db';
-import type { MediaAssetDto, VideoInfoDto } from '@vgen/shared';
+import {
+  MediaSourceDtoSchema,
+  type MediaAssetDto,
+  type MediaSourceDto,
+  type VideoInfoDto,
+} from '@vgen/shared';
 import { z } from 'zod';
 
 export const mediaFileUrl = (id: string): string => `/api/v1/media/${id}/file`;
@@ -26,6 +31,12 @@ const videoInfo = (asset: MediaAssetEntity): VideoInfoDto | null => {
   };
 };
 
+/** Where an imported file came from (`meta.source`, see the stock import). */
+const sourceOf = (asset: MediaAssetEntity): MediaSourceDto | null => {
+  const parsed = MediaSourceDtoSchema.safeParse(asset.meta['source']);
+  return parsed.success ? parsed.data : null;
+};
+
 export const toMediaDto = (asset: MediaAssetEntity): MediaAssetDto => ({
   id: asset.id,
   kind: asset.kind,
@@ -42,4 +53,5 @@ export const toMediaDto = (asset: MediaAssetEntity): MediaAssetDto => ({
   thumbUrl: variantUrl(asset, 'thumbKey', 'thumb'),
   peaksUrl: variantUrl(asset, 'peaksKey', 'peaks'),
   video: videoInfo(asset),
+  source: sourceOf(asset),
 });
