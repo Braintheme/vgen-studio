@@ -31,6 +31,11 @@ From a phone or another computer on the same network open the admin by the lapto
 `make up` and `make url` print it (`http://<ip>:5173`, or the stable `http://<name>.local:5173`).
 There is no login, so anyone on that network can use it.
 
+The host ports are set in `.env` (`ADMIN_HOST_PORT`, `API_HOST_PORT`, `STUDIO_HOST_PORT`,
+`POSTGRES_HOST_PORT`). 5173 is every Vite project's default: when another local project uses it,
+set `ADMIN_HOST_PORT` to a free port (e.g. 5280) and run `docker compose up -d admin`; `make url`
+prints the new addresses.
+
 Host ports are configurable in `.env` (`*_HOST_PORT`). No login: the API has an auth stub that
 treats every request as the system user (see [docs/architecture.md](architecture.md)).
 

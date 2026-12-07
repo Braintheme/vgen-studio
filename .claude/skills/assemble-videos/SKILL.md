@@ -10,7 +10,8 @@ Input: a folder (and notes). Output: **projects** in vgen (one per video), not r
 opens them in Projects, adjusts what is off and renders them himself. Reply in Russian.
 
 Before starting: the stack runs (`make ps`; API on `http://localhost:3800/api/v1`, admin on
-`http://localhost:5173`). The API is described in `docs/architecture.md` → "API for scripts
+`http://localhost:5173`; other ports if `.env` sets `API_HOST_PORT` / `ADMIN_HOST_PORT`: `make url`
+prints them). The API is described in `docs/architecture.md` → "API for scripts
 (Claude)". Helpers live in `.claude/skills/assemble-videos/scripts/` (python3 + ffmpeg/ffprobe on
 the host; the folder is usually on an external disk Docker cannot see). Keep sheets and other
 scratch files in the session's scratchpad, never in the shoot folder.
@@ -180,7 +181,7 @@ Typical layout (folder `56`): `56 - Videos/` and `56 - Images/` (photos may sit 
 
    A 400 names the field that does not fit; fix it, do not drop it silently.
 11. **Check**: `make admin-check args="--path=/projects/<id>"` for each project.
-12. **Report** (in Russian): a table — project (link `http://localhost:5173/projects/<id>`), clip,
+12. **Report** (in Russian): a table — project (link `<admin URL>/projects/<id>`), clip,
     fragment, shot moment and how it was found, title, Straighten, punch-in point, song + start,
     screenshots group, card lens / exposure (card finale) — plus what was skipped and why
     (no photo, several photos, unknown mark) and any open question.
