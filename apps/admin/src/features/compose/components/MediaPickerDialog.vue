@@ -41,8 +41,12 @@ const props = defineProps<{
   loading: boolean;
   loadingMore: boolean;
   selectedCount: number;
-  /** Groups for a list slot (screenshots…): one click selects a whole group. */
+  /** Groups with files of the slot's kind: open one to pick from it. */
   groups: readonly MediaPickerGroup[];
+  /** The group whose files are shown, or `null`: all files. */
+  openGroup: MediaPickerGroup | null;
+  /** List slots (screenshots…) can take a whole group in one click. */
+  canAddGroup: boolean;
   groupNote: string | null;
   uploadProgress: number | null;
 }>();
@@ -50,6 +54,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   toggle: [id: string, range: boolean];
   selectGroup: [groupId: string];
+  browseGroup: [groupId: string | null];
   loadMore: [];
   toLatest: [];
   upload: [files: File[]];
@@ -149,8 +154,11 @@ const toLatest = (): void => {
           <MediaPickerGroups
             v-if="groups.length > 0"
             :groups="groups"
+            :active="openGroup"
+            :can-add-all="canAddGroup"
             :note="groupNote"
-            @select="emit('selectGroup', $event)"
+            @open="emit('browseGroup', $event)"
+            @add-all="emit('selectGroup', $event)"
           />
           <MediaLibraryGrid
             :tiles="tiles"

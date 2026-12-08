@@ -69,3 +69,16 @@ export const uniqueById = <T extends { readonly id: string }>(items: readonly T[
   const seen = new Set<string>();
   return items.filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
 };
+
+/** Items in the order of `ids` (a group's order); items not in `ids` keep their order after them. */
+export const orderByIds = <T extends { readonly id: string }>(
+  items: readonly T[],
+  ids: readonly string[],
+): T[] => {
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  const last = ids.length;
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => (rank.get(a.item.id) ?? last) - (rank.get(b.item.id) ?? last) || a.index - b.index)
+    .map(({ item }) => item);
+};

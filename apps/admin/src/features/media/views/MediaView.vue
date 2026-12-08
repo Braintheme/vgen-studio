@@ -80,7 +80,9 @@ const { browser: stock, source: stockSource } = stockDialog;
   <MediaGroupHeader
     v-if="activeGroup"
     :group="activeGroup"
+    :upload-progress="uploadProgress"
     @back="groupId = null"
+    @upload="(files) => activeGroup && uploader.uploadTo(activeGroup, files)"
     @rename="groups.rename"
     @remove="groups.remove"
   />
