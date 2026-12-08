@@ -1,4 +1,9 @@
-import type { MediaLibraryItemDto, MediaLibraryQuery, MediaOrientation } from '@vgen/shared';
+import {
+  MEDIA_GROUP_LIMIT,
+  type MediaLibraryItemDto,
+  type MediaLibraryQuery,
+  type MediaOrientation,
+} from '@vgen/shared';
 import type { PickerKindFilter } from '@/features/compose/types';
 import { refDebounced } from '@vueuse/core';
 import { computed, ref, type ComputedRef, type Ref } from 'vue';
@@ -26,6 +31,8 @@ export interface LibraryBrowserState {
   readonly month: Ref<string | null>;
   /** `null`: any shape. */
   readonly orientation: Ref<MediaOrientation | null>;
+  /** The open media group (only its files, all on one page), or `null`: the whole library. */
+  readonly group: Ref<string | null>;
   readonly months: ComputedRef<readonly PickerOption[]>;
   /** Pages (numbered) until "Load more"; then the list grows as it scrolls. */
   readonly paging: Ref<ListPagingMode>;
@@ -59,13 +66,17 @@ export const useLibraryBrowser = (
   const searchQuery = refDebounced(search, SEARCH_DEBOUNCE_MS);
   const month = ref<string | null>(null);
   const orientation = ref<MediaOrientation | null>(null);
+  const group = ref<string | null>(null);
+  // A group holds at most MEDIA_GROUP_LIMIT files: one page shows all of them.
+  const pageSize = computed(() => (group.value ? MEDIA_GROUP_LIMIT : PAGE_SIZE));
   const filters = computed(() => ({
-    pageSize: PAGE_SIZE,
+    pageSize: pageSize.value,
     sort: 'newest' as const,
     ...(kindFilter.value === 'all' ? {} : { kind: kindFilter.value }),
     ...(searchQuery.value.trim() ? { search: searchQuery.value.trim() } : {}),
     ...(month.value ? { month: month.value } : {}),
     ...(orientation.value ? { orientation: orientation.value } : {}),
+    ...(group.value ? { groupId: group.value } : {}),
   }));
   // Other filters show other files: start again from the first page.
   const { paging, page, startPage, scrolling, toLatest, loadMoreOf } = usePagingMode(filters);
@@ -98,6 +109,7 @@ export const useLibraryBrowser = (
     kind: kindFilter,
     month,
     orientation,
+    group,
     months: computed(() =>
       (monthsQuery.data.value ?? []).map((entry) => ({
         value: entry.month,
@@ -106,7 +118,7 @@ export const useLibraryBrowser = (
     ),
     paging,
     page,
-    pageCount: computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE))),
+    pageCount: computed(() => Math.max(1, Math.ceil(total.value / pageSize.value))),
     items: computed(() =>
       scrolling.value
         ? uniqueById(scrollQuery.data.value?.pages.flatMap((entry) => entry.items) ?? [])
@@ -114,7 +126,7 @@ export const useLibraryBrowser = (
     ),
     total,
     hasMore: computed(() =>
-      scrolling.value ? scrollQuery.hasNextPage.value : page.value * PAGE_SIZE < total.value,
+      scrolling.value ? scrollQuery.hasNextPage.value : page.value * pageSize.value < total.value,
     ),
     isLoading: computed(() => (scrolling.value ? scrollQuery.isLoading.value : pageQuery.isLoading.value)),
     isLoadingMore: computed(() => scrollQuery.isFetchingNextPage.value),
@@ -125,6 +137,7 @@ export const useLibraryBrowser = (
       search.value = '';
       month.value = null;
       orientation.value = null;
+      group.value = null;
       toLatest();
     },
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampVideoRange, initialVideoRange } from './video-range';
+import { clampVideoRange, initialVideoRange, shiftRange } from './video-range';
 
 const limits = { durationSec: 40, minSec: 3, maxSec: 30 };
 
@@ -44,5 +44,25 @@ describe('initialVideoRange', () => {
   it('starts at 0 with the preferred length when it fits', () => {
     expect(initialVideoRange(limits, 12)).toEqual({ startSec: 0, endSec: 12 });
     expect(initialVideoRange({ ...limits, durationSec: 8 }, 12)).toEqual({ startSec: 0, endSec: 8 });
+  });
+});
+
+describe('shiftRange', () => {
+  it('moves the range as a whole, keeping its length', () => {
+    expect(shiftRange([10, 20], 5.04, 60)).toEqual([15, 25]);
+    expect(shiftRange([10, 20], -3, 60)).toEqual([7, 17]);
+  });
+
+  it('stops at the ends of the video', () => {
+    expect(shiftRange([10, 20], -15, 60)).toEqual([0, 10]);
+    expect(shiftRange([10, 20], 100, 60)).toEqual([50, 60]);
+  });
+
+  it('keeps the start on the step grid at the end of a video of any length', () => {
+    expect(shiftRange([0, 5], 100, 12.37)).toEqual([7.3, 12.3]);
+  });
+
+  it('keeps a range as long as the video where it is', () => {
+    expect(shiftRange([0, 30], 4, 30)).toEqual([0, 30]);
   });
 });

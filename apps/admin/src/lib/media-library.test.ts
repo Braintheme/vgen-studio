@@ -1,6 +1,6 @@
 import type { MediaLibraryItemDto } from '@vgen/shared';
 import { describe, expect, it } from 'vitest';
-import { summarizeSelection, toMediaTiles } from './media-library';
+import { orderByIds, summarizeSelection, toMediaTiles } from './media-library';
 
 const item = (id: string, overrides: Partial<MediaLibraryItemDto> = {}): MediaLibraryItemDto => ({
   id,
@@ -57,5 +57,11 @@ describe('media library helpers', () => {
       new Map([['c', ['Preset Reel']]]),
     );
     expect(summary).toEqual({ count: 3, bytes: 155, inRenders: 1, inProjects: 1, inDrafts: 1 });
+  });
+
+  it('orders items as a group lists them, strangers last in their own order', () => {
+    const items = ['x', 'b', 'y', 'a', 'c'].map((id) => item(id));
+    expect(orderByIds(items, ['a', 'b', 'c']).map(({ id }) => id)).toEqual(['a', 'b', 'c', 'x', 'y']);
+    expect(orderByIds(items, []).map(({ id }) => id)).toEqual(['x', 'b', 'y', 'a', 'c']);
   });
 });

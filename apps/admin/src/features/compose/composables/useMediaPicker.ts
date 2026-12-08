@@ -12,7 +12,7 @@ import { useDraftMediaUsage } from '@/composables/useDraftMediaUsage';
 import { useNotify } from '@/composables/useNotify';
 import { useStockBrowser, type StockBrowserState } from '@/composables/useStockBrowser';
 import { SLOT_KIND_NOUNS } from '@/lib/media-kinds';
-import { toMediaTiles } from '@/lib/media-library';
+import { orderByIds, toMediaTiles } from '@/lib/media-library';
 import { orderByName, pairOf } from '@/lib/media-pairs';
 import { rangeSelect } from '@/lib/range-select';
 import { DEFAULT_STOCK_PROVIDER, isStockProvider } from '@/lib/stock';
@@ -43,9 +43,15 @@ export interface MediaPickerState {
   readonly uploadProgress: Readonly<Ref<number | null>>;
   /** Uploads files into the library, then shows the library with them selected. */
   readonly upload: (files: File[]) => void;
-  /** Groups for a list slot (empty for single and paired slots). */
+  /** Groups holding files of the slot's kind (every slot): open one to pick from it. */
   readonly groups: ComputedRef<readonly MediaPickerGroup[]>;
-  /** Selects a group's files (of the slot's kind, as many as fit), in the group's order. */
+  /** Whether a whole group can be added at once (list slots only). */
+  readonly canAddGroup: ComputedRef<boolean>;
+  /** The group whose files the library shows, or `null`: all files. */
+  readonly openGroup: ComputedRef<MediaPickerGroup | null>;
+  /** Shows only a group's files (in the group's order), or all files again (`null`). */
+  readonly browseGroup: (groupId: string | null) => void;
+  /** Adds a group's files (of the slot's kind, as many as fit) to the selection, in the group's order. */
   readonly selectGroup: (groupId: string) => void;
   /** Set when a picked group had more files than the slot can still take. */
   readonly groupNote: Readonly<Ref<string | null>>;
@@ -115,9 +121,34 @@ export const useMediaPicker = (
     const merged = [...selected.value, ...ids.filter((id) => !selected.value.includes(id))];
     selected.value = merged.slice(0, room);
   };
-  // A list slot (e.g. settings screenshots) can take a whole group at once.
+  // A list slot (e.g. settings screenshots) can take a whole group at once; every slot can pick
+  // single files from a group.
   const listSlot = computed(() => slot.value !== null && !slot.value.paired && slot.value.room > 1);
-  const groupsQuery = useMediaGroupsQuery(() => open.value && listSlot.value);
+  const groupsQuery = useMediaGroupsQuery(() => open.value);
+  const groups = computed<readonly MediaPickerGroup[]>(() =>
+    (groupsQuery.data.value ?? [])
+      .map((group) => {
+        const files = group.items.filter((item) => !otherKind(item.kind));
+        return {
+          id: group.id,
+          name: group.name,
+          count: files.length,
+          previewUrl: files[0]?.thumbUrl ?? files[0]?.previewUrl ?? null,
+        };
+      })
+      .filter((group) => group.count > 0),
+  );
+  /** Files on screen: an open group's files in the group's order (the API sorts by date). */
+  const items = computed(() => {
+    const groupId = browser.group.value;
+    const group = groupId ? groupsQuery.data.value?.find((candidate) => candidate.id === groupId) : null;
+    return group
+      ? orderByIds(
+          browser.items.value,
+          group.items.map((item) => item.id),
+        )
+      : browser.items.value;
+  });
   const groupNote = ref<string | null>(null);
   const groupFiles = (groupId: string): string[] => {
     const group = groupsQuery.data.value?.find((candidate) => candidate.id === groupId);
@@ -132,7 +163,7 @@ export const useMediaPicker = (
     tiles: computed(() => {
       if (!open.value) return [];
       const reason = `This slot takes ${slot.value ? SLOT_KIND_NOUNS[slot.value.kind][1] : 'other files'}`;
-      return toMediaTiles(browser.items.value, draftUsage.value, new Set(selected.value)).map((tile) =>
+      return toMediaTiles(items.value, draftUsage.value, new Set(selected.value)).map((tile) =>
         otherKind(tile.kind) ? { ...tile, disabledReason: reason } : tile,
       );
     }),
@@ -165,6 +196,8 @@ export const useMediaPicker = (
             fitting.forEach((asset) => names.set(asset.id, asset.originalName));
             // The new files are the newest: the first page, with no filter hiding them.
             browser.reset();
+            groupNote.value = null;
+            anchor = null;
             select(fitting.map((asset) => asset.id));
             tab.value = 'library';
           },
@@ -177,28 +210,23 @@ export const useMediaPicker = (
         },
       );
     },
-    groups: computed(() =>
-      listSlot.value
-        ? (groupsQuery.data.value ?? [])
-            .map((group) => {
-              const files = group.items.filter((item) => !otherKind(item.kind));
-              return {
-                id: group.id,
-                name: group.name,
-                count: files.length,
-                previewUrl: files[0]?.thumbUrl ?? files[0]?.previewUrl ?? null,
-              };
-            })
-            .filter((group) => group.count > 0)
-        : [],
-    ),
+    groups,
+    canAddGroup: listSlot,
+    openGroup: computed(() => groups.value.find((group) => group.id === browser.group.value) ?? null),
+    browseGroup: (groupId) => {
+      browser.group.value = groupId;
+      groupNote.value = null;
+      anchor = null;
+    },
     selectGroup: (groupId) => {
-      const room = slot.value?.room ?? 0;
-      const ids = groupFiles(groupId);
-      selected.value = ids.slice(0, room);
+      // Added to the files picked so far (in the group's order), as many as the slot still takes.
+      const fresh = groupFiles(groupId).filter((id) => !selected.value.includes(id));
+      const free = Math.max(0, (slot.value?.room ?? 0) - selected.value.length);
+      select(fresh);
+      anchor = null;
       groupNote.value =
-        ids.length > room
-          ? `The slot takes ${String(room)} more: the first ${String(room)} of ${String(ids.length)} are selected.`
+        fresh.length > free
+          ? `The slot takes ${String(free)} more: the first ${String(free)} of ${String(fresh.length)} are selected.`
           : null;
     },
     groupNote,
@@ -225,16 +253,16 @@ export const useMediaPicker = (
     },
     toggle: (id, range = false) => {
       const room = slot.value?.room ?? 0;
-      const items = browser.items.value;
+      const shown = items.value;
       const ranged =
         range && room > 1
           ? rangeSelect({
-              order: items.map((item) => item.id),
+              order: shown.map((item) => item.id),
               selected: selected.value,
               anchor,
               target: id,
               room,
-              disabled: new Set(items.filter((item) => otherKind(item.kind)).map((item) => item.id)),
+              disabled: new Set(shown.filter((item) => otherKind(item.kind)).map((item) => item.id)),
             })
           : null;
       if (ranged) {

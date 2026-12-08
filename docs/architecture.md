@@ -168,10 +168,12 @@ before thumbnails existed get them with `make media-thumbnails` (idempotent); un
 falls back to the preview.
 
 **Media groups** (`media_group` + `media_group_item`, `/media-groups`): named sets of library files
-the owner makes on the Media page (upload, select, "Create group"; rename, add, remove, delete —
-deleting a group keeps its files, deleting a file drops it from its groups). Files are listed in
-natural name order. The media dialog of a list slot (e.g. `preset-reel`'s settings screenshots)
-offers the groups: one click selects a whole group. Files in a group count as used (kept by
+the owner makes on the Media page (upload, select, "Create group"; an open group has "Upload to
+group"; rename, add, remove, delete — deleting a group keeps its files, deleting a file drops it
+from its groups). Files are listed in natural name order. The media dialog of every slot lists the
+groups holding files of the slot's kind: a click opens a group (its files only, in the group's
+order, all on one page: a group holds at most 100) to pick single files; a list slot (e.g.
+`preset-reel`'s settings screenshots) also has "add all" next to each group. Files in a group count as used (kept by
 "Clean up unused"); the library can be filtered by group (`GET /media?groupId=`).
 
 **Stock media** (`/stock/:provider/search`, `/stock/:provider/videos/:id/preview`,

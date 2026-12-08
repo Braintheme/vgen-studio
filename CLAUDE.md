@@ -138,9 +138,11 @@ stock tabs ("Pixabay"); filters by type (the slot's kind by default; "All types"
 after which the list grows on scroll ("Jump to latest" goes back to page 1). Dropping files on
 a slot still uploads at once.
 
-Media groups: named sets of library files (Media page: upload, select, "Create group"); "From
-library" on a list slot adds a whole group (e.g. a preset's settings screenshots); the skill takes
-the groups the owner names (`GET /media-groups`).
+Media groups: named sets of library files (Media page: upload, select, "Create group"; "Upload to
+group" in an open group). The media dialog of every slot shows the groups with files of its kind:
+a click opens a group to pick single files (e.g. one clip from a set of recurring videos); a list
+slot also has "add all" per group (e.g. a preset's settings screenshots); the skill takes the
+groups the owner names (`GET /media-groups`).
 
 Renders page: grouped by day, bulk save into a folder picked once (File System Access API on
 `localhost`, plain downloads elsewhere), a "downloaded" mark and filter, rows per page 20 / 50 / 100.
@@ -166,7 +168,10 @@ day and served with `Range`. Responses cached in Redis 24 h. The API key is set 
 `StockSource` module + a registry entry. Safe zones: a switch under every preview (all formats).
 
 Video media: uploads get a poster, an H.264 proxy and a filmstrip; a video slot points at a
-`videoRangeField` and the worker cuts that fragment (see docs/architecture.md "Video media").
+`videoRangeField` and the worker cuts that fragment (see docs/architecture.md "Video media"). The
+fragment trimmer (`FilmstripRange`: template clip fields and the stock video preview) moves the ends
+by their handles and the whole fragment, length kept, by dragging the part between them
+(`shiftRange`).
 
 Deferred (agreed "later"): presets shipped with a template (a template's own named presets, e.g. `photo-nest-zoomable`'s Ref 1–3 / Phone pinch, created by `make seed` on a fresh install the way "Default" is; today they live only in the database), cleanup of orphan files on disk and of the preview-frame cache
 (`previews/`), music beat sync, reading camera settings (EXIF)

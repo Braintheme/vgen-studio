@@ -49,3 +49,22 @@ export const initialVideoRange = (limits: VideoRangeLimits, preferredSec: number
 
 export const isSameRange = (a: VideoRangeValue, b: VideoRangeValue): boolean =>
   a.startSec === b.startSec && a.endSec === b.endSec;
+
+/**
+ * A range moved as a whole by `deltaSec` (dragging the selected part of a timeline): its length
+ * stays, it stops at the ends of the video, its start snaps to `step`.
+ */
+export const shiftRange = (
+  range: readonly [number, number],
+  deltaSec: number,
+  durationSec: number,
+  step = 0.1,
+): [number, number] => {
+  const length = Math.max(0, range[1] - range[0]);
+  // The latest start on the step grid (a video's length rarely is a whole number of steps).
+  const free = Math.max(0, Math.floor((durationSec - length) / step + 1e-9) * step);
+  const snapped = Math.round((range[0] + deltaSec) / step) * step;
+  const start = Math.min(free, Math.max(0, snapped));
+  const round = (value: number): number => Number(value.toFixed(6));
+  return [round(start), round(start + length)];
+};
