@@ -307,6 +307,10 @@ default with a notice. The fragment starts at `music.startSec`; tracks shorter t
   queue). Logs go to stdout (JSON in production).
 - 8 GB of Docker memory is enough with `WORKER_CONCURRENCY=1`, `REMOTION_CONCURRENCY<=4`,
   `shm_size: 2gb`.
+- Slow machines: `RENDER_X264_PRESET` (`medium` / `fast`) lowers the x264 speed preset of the
+  `social` quality (default `slow`). On a 4-core 2014 i7, two jobs at once
+  (`WORKER_CONCURRENCY=2`, `REMOTION_CONCURRENCY=4`, `REMOTION_SHM_SIZE=4gb`) finished a batch
+  ~20 % sooner than one; four at once were no faster (CPU-bound).
 
 ## Ready for later (not implemented)
 

@@ -90,6 +90,7 @@ services:
       WORKER_HEALTH_PORT: 3100
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
       REMOTION_CONCURRENCY: ${REMOTION_CONCURRENCY:-}
+      RENDER_X264_PRESET: ${RENDER_X264_PRESET:-}
       # Rebuild the Remotion bundle after composition changes (debounced, never mid-render).
       REMOTION_WATCH_SOURCES: 'true'
     volumes:

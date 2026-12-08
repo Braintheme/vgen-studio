@@ -7,6 +7,14 @@ export const WorkerEnvSchema = z.object({
   WORKER_TMP_DIR: z.string().min(1).default('/tmp/vgen'),
   /** Jobs processed in parallel by one worker process (renders are CPU-bound). */
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).default(1),
+  /**
+   * x264 speed preset for the `social` quality (default: the preset's own, `slow`). A faster
+   * preset trades a slightly larger file for much less encoding time on a slow CPU.
+   */
+  RENDER_X264_PRESET: z
+    .enum(['veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow'])
+    .optional()
+    .catch(undefined),
   WORKER_HEALTH_PORT: z.coerce.number().int().positive().default(3100),
   /** Throttle for progress writes to the DB and pub/sub. */
   PROGRESS_THROTTLE_MS: z.coerce.number().int().min(50).default(500),

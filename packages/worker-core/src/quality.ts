@@ -1,4 +1,4 @@
-import type { EncodingSettings, QualityPreset } from '@vgen/shared';
+import type { EncodingSettings, QualityPreset, X264Preset } from '@vgen/shared';
 
 /**
  * Delivery encoding per quality preset.
@@ -27,5 +27,14 @@ export const QUALITY_PRESETS: Record<QualityPreset, EncodingSettings> = {
   },
 };
 
-export const encodingFor = (preset: string): EncodingSettings =>
-  preset in QUALITY_PRESETS ? QUALITY_PRESETS[preset as QualityPreset] : QUALITY_PRESETS.social;
+/**
+ * Encoding for a quality preset. `socialX264Preset` (the worker's `RENDER_X264_PRESET`) replaces
+ * the x264 speed of `social` only: `high` stays an archival master.
+ */
+export const encodingFor = (preset: string, socialX264Preset?: X264Preset): EncodingSettings => {
+  const settings =
+    preset in QUALITY_PRESETS ? QUALITY_PRESETS[preset as QualityPreset] : QUALITY_PRESETS.social;
+  return settings === QUALITY_PRESETS.social && socialX264Preset
+    ? { ...settings, x264Preset: socialX264Preset }
+    : settings;
+};
