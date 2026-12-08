@@ -218,6 +218,23 @@ Open the admin at http://localhost:5173 (Swagger: http://localhost:3800/api/docs
 the API reference, tests, production images and dependency rules are in the
 [development guide](docs/development.md).
 
+### Render speed
+
+Rendering is CPU-bound (headless Chrome draws the frames, x264 encodes them). Four settings in
+`.env` tune it; restart the worker after a change (`make restart s=worker-remotion`).
+
+| Setting                | Default | What it does                                                                     |
+| ---------------------- | ------- | -------------------------------------------------------------------------------- |
+| `WORKER_CONCURRENCY`   | `1`     | videos rendered at the same time                                                 |
+| `REMOTION_CONCURRENCY` | `4`     | Chrome tabs drawing frames of one video                                          |
+| `REMOTION_SHM_SIZE`    | `2gb`   | shared memory for Chrome; raise it with the number of parallel videos            |
+| `RENDER_X264_PRESET`   | `slow`  | x264 speed for the `social` quality: `medium` / `fast` encode faster, files grow |
+
+The defaults suit an 8 GB Docker on an Apple Silicon laptop. On a 4-core Intel machine used only
+for rendering, `WORKER_CONCURRENCY=2`, `REMOTION_SHM_SIZE=4gb` and `RENDER_X264_PRESET=medium`
+finish a batch about a third sooner; measurements and the data move to another machine are in the
+[development guide](docs/development.md#render-speed).
+
 ## Repository layout
 
 ```
@@ -233,13 +250,13 @@ tools/devtools         render without the API, e2e smoke, reference video analys
 
 ## Documentation
 
-| Document                                       | What is in it                                          |
-| ---------------------------------------------- | ------------------------------------------------------ |
-| [Development guide](docs/development.md)       | commands, API, tests, production images, version rules |
-| [Architecture](docs/architecture.md)           | components, render flow, previews, media, projects     |
-| [Adding a template](docs/adding-a-template.md) | the template contract, step by step                    |
-| [Adding an engine](docs/adding-an-engine.md)   | plugging in a new renderer                             |
-| [Admin conventions](docs/frontend.md)          | layers, composables, components                        |
+| Document                                       | What is in it                                             |
+| ---------------------------------------------- | --------------------------------------------------------- |
+| [Development guide](docs/development.md)       | commands, API, tests, render speed, moving data, versions |
+| [Architecture](docs/architecture.md)           | components, render flow, previews, media, projects        |
+| [Adding a template](docs/adding-a-template.md) | the template contract, step by step                       |
+| [Adding an engine](docs/adding-an-engine.md)   | plugging in a new renderer                                |
+| [Admin conventions](docs/frontend.md)          | layers, composables, components                           |
 
 ## License
 

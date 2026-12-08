@@ -30,4 +30,11 @@ describe('quality presets', () => {
     expect(QUALITY_PRESETS.high.crf).toBeLessThan(QUALITY_PRESETS.social.crf);
     expect(encodingFor('nope')).toBe(QUALITY_PRESETS.social);
   });
+
+  it('RENDER_X264_PRESET changes the speed of social only', () => {
+    expect(encodingFor('social', 'fast')).toEqual({ ...QUALITY_PRESETS.social, x264Preset: 'fast' });
+    expect(encodingFor('nope', 'medium').x264Preset).toBe('medium');
+    expect(encodingFor('high', 'fast')).toBe(QUALITY_PRESETS.high);
+    expect(encodingFor('social', undefined)).toBe(QUALITY_PRESETS.social);
+  });
 });

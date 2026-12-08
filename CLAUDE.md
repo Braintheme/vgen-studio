@@ -200,6 +200,10 @@ Dev loop: API, admin and workers reload on save. The dev `worker-remotion` rebui
 bundle after composition changes (debounced, never mid-render), so a render right after a save
 may wait a couple of seconds for the rebuild.
 
+Render speed: `WORKER_CONCURRENCY`, `REMOTION_CONCURRENCY`, `REMOTION_SHM_SIZE` and
+`RENDER_X264_PRESET` (x264 speed of the `social` quality, empty = `slow`) in `.env`; measurements
+and moving the data to another machine: docs/development.md "Render speed".
+
 ## New template from a reference video
 
 Run `/template-from-reference references/<n>/<video>.mp4 <notes>`

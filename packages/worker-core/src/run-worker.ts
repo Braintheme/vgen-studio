@@ -59,6 +59,7 @@ export const runWorker = async ({ engine }: RunWorkerOptions): Promise<void> => 
     workRoot: config.WORKER_TMP_DIR,
     progressThrottleMs: config.PROGRESS_THROTTLE_MS,
     logger,
+    ...(config.RENDER_X264_PRESET ? { x264Preset: config.RENDER_X264_PRESET } : {}),
   });
   const consumer = createRenderConsumer({
     engineId: engine.id,
@@ -100,6 +101,10 @@ export const runWorker = async ({ engine }: RunWorkerOptions): Promise<void> => 
     logger.error('unhandled rejection', { error: reason });
   });
 
-  logger.info('worker started', { queue: `render-${engine.id}`, concurrency: config.WORKER_CONCURRENCY });
+  logger.info('worker started', {
+    queue: `render-${engine.id}`,
+    concurrency: config.WORKER_CONCURRENCY,
+    x264Preset: config.RENDER_X264_PRESET ?? 'default',
+  });
   await consumer.run();
 };

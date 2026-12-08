@@ -11,6 +11,7 @@ import {
   type RenderEngine,
   type RenderStatus,
   type TemplateDefinition,
+  type X264Preset,
 } from '@vgen/shared';
 import { storageKeys, type StorageService } from '@vgen/storage';
 import { throwIfCancelled } from './abort.js';
@@ -40,6 +41,8 @@ export interface PipelineDeps {
   readonly workRoot: string;
   readonly progressThrottleMs: number;
   readonly logger: Logger;
+  /** x264 speed for the `social` quality (`RENDER_X264_PRESET`); unset keeps the preset's own. */
+  readonly x264Preset?: X264Preset;
 }
 
 /** Progress budget per phase (percent). */
@@ -151,7 +154,7 @@ export class RenderPipeline {
   ): Promise<RenderJobResult> {
     const { engine, logger } = this.deps;
     const metadata = template.resolveMetadata(props);
-    const encoding = encodingFor(quality);
+    const encoding = encodingFor(quality, this.deps.x264Preset);
 
     const assets = await prepareJobAssets(this.deps, {
       jobId,
@@ -241,7 +244,7 @@ export class RenderPipeline {
     const framesDir = path.join(workDir, 'frames');
     await mkdir(framesDir, { recursive: true });
     const frames = await engine.renderStills(
-      { jobId, template, props, assets, metadata, encoding: encodingFor(job.quality) },
+      { jobId, template, props, assets, metadata, encoding: encodingFor(job.quality, this.deps.x264Preset) },
       {
         outputDir: framesDir,
         scale: job.scale,
@@ -351,7 +354,14 @@ export class RenderPipeline {
       });
       const outputPath = path.join(workDir, 'preview.jpg');
       await engine.renderStill(
-        { jobId, template, props, assets, metadata, encoding: encodingFor(DEFAULT_QUALITY_PRESET) },
+        {
+          jobId,
+          template,
+          props,
+          assets,
+          metadata,
+          encoding: encodingFor(DEFAULT_QUALITY_PRESET, this.deps.x264Preset),
+        },
         { outputPath, frame: Math.min(payload.frame, metadata.durationInFrames - 1), signal },
       );
       await this.deps.storage.putFile(payload.storageKey, outputPath);
