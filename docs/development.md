@@ -53,7 +53,7 @@ encodes them. The settings (in `.env`, then `make restart s=worker-remotion`):
   help.
 - `REMOTION_SHM_SIZE` (default `2gb`): `/dev/shm` for Chrome; about 2 GB per parallel video.
 - `RENDER_X264_PRESET` (empty = `slow`): x264 speed preset of the `social` quality; `high` keeps
-  `slower`. CRF stays 18 and the 20 Mbit/s cap stays, so the picture quality target is the same: a
+  `slower`. CRF (15) and the 40 Mbit/s cap stay, so the picture quality target is the same: a
   faster preset reaches it with a less efficient encode, i.e. a slightly larger file (or, where the
   bitrate cap is hit, a little more compression noise in fine detail and grain). The worker logs
   the preset it uses at start.

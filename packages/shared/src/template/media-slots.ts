@@ -41,6 +41,12 @@ export interface MediaSlot<K extends string = string> {
    */
   readonly group?: MediaSlotGroup;
   /**
+   * For a slot read in groups only in some modes (e.g. before/after pairs or single photos): the
+   * group applies while the field holds one of the values; otherwise the list is read item by item
+   * (no labels, any length). Without it the group always applies.
+   */
+  readonly groupWhen?: UiVisibleWhen;
+  /**
    * Video slots: the props path of the `videoRangeField` that picks the used fragment
    * (e.g. `params.clip`). The worker cuts that fragment; the admin edits it next to the video.
    */
@@ -148,7 +154,8 @@ export type MediaShape<Slots extends readonly MediaSlot[]> = {
 const slotValueSchema = (slot: MediaSlot): z.ZodType => {
   if (slot.multiple) {
     const { min, max } = slot.multiple;
-    const group = slot.group;
+    // A conditional group is checked with the settings (see `ungroupedSlots`).
+    const group = slot.groupWhen ? undefined : slot.group;
     const list = group
       ? z
           .array(AssetIdSchema)
@@ -184,6 +191,24 @@ export const isSlotOff = (slot: MediaSlot, values: unknown): boolean => {
   const value = valueAtPath(values, when.field);
   return !when.equals.some((expected) => expected === value);
 };
+
+/** A slot's group for these values (`values`: props or settings), or null when it is read item by item. */
+export const slotGroupOf = (slot: MediaSlot, values: unknown): MediaSlotGroup | null => {
+  if (!slot.group) return null;
+  const when = slot.groupWhen;
+  if (!when) return slot.group;
+  const value = valueAtPath(values, when.field);
+  return when.equals.some((expected) => expected === value) ? slot.group : null;
+};
+
+/** Slots with a conditional group (`groupWhen`) that is on for these props but not whole. */
+export const ungroupedSlots = (slots: readonly MediaSlot[], props: unknown): MediaSlot[] =>
+  slots.filter((slot) => {
+    const group = slot.groupWhen ? slotGroupOf(slot, props) : null;
+    if (!group) return false;
+    const value = valueAtPath(props, `media.${slot.key}`);
+    return Array.isArray(value) && value.length % group.size !== 0;
+  });
 
 /** Whether a slot must be filled for these values (`values`: props or settings). */
 export const isSlotRequired = (slot: MediaSlot, values: unknown): boolean =>

@@ -33,3 +33,4 @@ export * from './render/status.js';
 export * from './api/index.js';
 export * from './props/sanitize.js';
 export * from './text-layers/index.js';
+export * from './edit-targets.js';

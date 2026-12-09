@@ -5,7 +5,7 @@ import { toneCurve } from '../photo-adjust/process.js';
 import {
   COLOR_WHEEL_ZONES,
   effectiveGrade,
-  isNeutralGrade,
+  isNeutralColor,
   type ColorWheel,
   type VideoGrade,
 } from './schema.js';
@@ -51,9 +51,9 @@ export const wheelTint = (wheel: ColorWheel): readonly [number, number, number] 
   return [(r - mean) * amount, (g - mean) * amount, (b - mean) * amount];
 };
 
-/** The filter for a grade, or null when it is neutral (then no filter is applied at all). */
+/** The colour part of a grade's filter, or null when the colours stay as they are. */
 export const gradeFilter = (grade: VideoGrade): GradeFilter | null => {
-  if (isNeutralGrade(grade)) return null;
+  if (isNeutralColor(grade)) return null;
   const values = effectiveGrade(grade);
   // The photo adjustments' tone curve (contrast, highlights, shadows), per channel here.
   const tone = toneCurve({ ...values, clarity: 0 });
@@ -108,4 +108,16 @@ export const gradeFilter = (grade: VideoGrade): GradeFilter | null => {
     0,
   ].map((v) => Math.round(v * 10000) / 10000);
   return { tables: [table(0), table(1), table(2)], matrix };
+};
+
+/** Strongest sharpening (at 100): the centre weight of the kernel grows by 4× this. */
+const SHARPEN_MAX = 0.5;
+
+/**
+ * A 3×3 sharpening kernel (`feConvolveMatrix`, row-major, sums to 1: flat areas stay as they
+ * are), or null for no sharpening. `amount`: 0..100.
+ */
+export const sharpenKernel = (amount: number): readonly number[] | null => {
+  const a = (Math.min(100, Math.max(0, amount)) / 100) * SHARPEN_MAX;
+  return a > 0 ? [0, -a, 0, -a, 1 + 4 * a, -a, 0, -a, 0] : null;
 };

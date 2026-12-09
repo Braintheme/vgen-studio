@@ -13,6 +13,7 @@ import {
   type VideoRange,
 } from '@vgen/shared';
 import { z } from 'zod';
+import { ctaStyleFields } from '../../core/cta/fields.js';
 import { alignSetTo } from '../../core/pairs/align-set.js';
 import { checkPhotoSetMedia } from '../../core/pairs/pair-checks.js';
 import { PARTICLE_SHAPES } from '../../core/particles/burst.js';
@@ -38,7 +39,7 @@ import { DEFAULTS, flipTimeline, type FlipTimeline } from './timeline.js';
 
 export const LABEL_SWAPS = ['cut', ...WORD_SWAPS] as const;
 export const LABEL_POSITIONS = ['top', 'center', 'bottom'] as const;
-export const CTA_ENTRANCES = ['cut', 'slice', 'pop'] as const;
+export { CTA_ENTRANCES } from '../../core/cta/fields.js';
 export const PALETTE_EFFECTS = ['off', 'dots', 'burst'] as const;
 export const CAMERA_MOTIONS = ['push-in', 'handheld', 'push-handheld', 'pull-out', 'drift', 'still'] as const;
 export type CameraMotion = (typeof CAMERA_MOTIONS)[number];
@@ -207,17 +208,7 @@ export const presetFlipTemplate = defineTemplate({
     paletteSize: slider('Dot size', 0.5, 2, 1, 0.05, '×'),
 
     // Call to action
-    ctaTopColor: ColorSchema.default('#39e4de').meta({ title: 'Big word: top colour' }),
-    ctaBottomColor: ColorSchema.default('#f9ad14').meta({ title: 'Big word: bottom colour' }),
-    ctaLeadColor: ColorSchema.default('#ffffff').meta({ title: 'First line colour' }),
-    ctaSize: slider('Call to action size', 0.6, 1.5, 1, 0.05, '×'),
-    ctaGrain: z.boolean().default(true).meta({ title: 'Grain in the bottom colour', widget: 'switch' }),
-    ctaShadow: z.boolean().default(true).meta({ title: 'Shadow', widget: 'switch' }),
-    ctaEntrance: segmented(CTA_ENTRANCES, 'cut', 'Call to action entrance', {
-      cut: 'Cut',
-      slice: 'Slice in',
-      pop: 'Pop',
-    }),
+    ...ctaStyleFields(),
 
     // Sounds
     shutterSound: soundEffectField({ label: 'Shutter at the end of the clip' }),
@@ -252,7 +243,7 @@ export const presetFlipTemplate = defineTemplate({
         label: 'Clip',
         fields: ['params.clip', 'params.framing', 'params.zoomPoint', 'params.clipAudio', 'params.toPhotos'],
       },
-      { id: 'clip-grade', label: 'Clip color grading', fields: ['params.clipGrade'] },
+      { id: 'clip-grade', label: 'Clip color grading', fields: ['params.clipGrade'], resettable: true },
       ...titleGroups({
         styles: TITLE_STYLES,
         textPath: 'texts.titleText',

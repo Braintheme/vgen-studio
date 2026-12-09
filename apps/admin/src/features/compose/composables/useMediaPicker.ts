@@ -20,6 +20,7 @@ import type { MediaTileView, StockTileView } from '@/lib/ui-types';
 import { useUploadMediaMutation } from '@/queries/media';
 import { useMediaGroupsQuery } from '@/queries/media-groups';
 import type { DraftMedia } from '@/stores/compose-draft';
+import { FIELD_SLOT_PREFIX } from '@/features/compose/constants';
 import type { MediaPickerGroup, MediaPickerSlot, PickerTab } from '@/features/compose/types';
 import { useLibraryBrowser, type LibraryBrowserState } from './useLibraryBrowser';
 
@@ -58,6 +59,8 @@ export interface MediaPickerState {
   /** Whether the slot can take files from the library (photos and videos only). */
   readonly canBrowse: (slotKey: string) => boolean;
   readonly openFor: (slotKey: string) => void;
+  /** Opens the dialog for a settings image (`image-asset`): one photo, picked as `field:<path>`. */
+  readonly openForField: (path: string, label: string) => void;
   /** `range` (Shift): selects from the last clicked file to this one, as many as fit. */
   readonly toggle: (id: string, range?: boolean) => void;
   readonly confirm: () => void;
@@ -155,6 +158,16 @@ export const useMediaPicker = (
     return group ? group.items.filter((item) => !otherKind(item.kind)).map((item) => item.id) : [];
   };
 
+  const show = (target: MediaPickerSlot): void => {
+    slot.value = target;
+    selected.value = [];
+    groupNote.value = null;
+    tab.value = 'library';
+    anchor = null;
+    browser.reset();
+    open.value = true;
+  };
+
   return {
     open,
     slot,
@@ -237,19 +250,16 @@ export const useMediaPicker = (
       const value = media.value[slotKey];
       const used = Array.isArray(value) ? value.length : 0;
       const paired = !definition.multiple && pairOf(template.ui?.slotActions, slotKey) !== null;
-      slot.value = {
+      show({
         key: slotKey,
         label: definition.label,
         kind: definition.kind,
         room: definition.multiple ? Math.max(0, definition.multiple.max - used) : paired ? 2 : 1,
         paired,
-      };
-      selected.value = [];
-      groupNote.value = null;
-      tab.value = 'library';
-      anchor = null;
-      browser.reset();
-      open.value = true;
+      });
+    },
+    openForField: (path, label) => {
+      show({ key: `${FIELD_SLOT_PREFIX}${path}`, label, kind: 'image', room: 1, paired: false });
     },
     toggle: (id, range = false) => {
       const room = slot.value?.room ?? 0;

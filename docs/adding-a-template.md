@@ -64,6 +64,8 @@ defaults, extra)` from `core/typography/typography-field.ts` builds one for typo
   group shows those fields as one row after the group's `fields`, with the same popover. Use it
   when the fields already hold stored values: moving them into an object would lose them in
   presets and drafts.
+- `resettable: true` on a group adds a "Reset" button to its header: the group's fields (and its
+  popovers' fields) go back to the template defaults (e.g. "Clip color grading").
 - Enum options can carry icons: `optionIcons: { rows: 'layout-rows', columns: 'layout-columns' }`
   turns a segmented control into icon tiles (generic ids such as `layout-rows`, `layout-columns`, `align-top` / `align-middle` /
   `align-bottom`, mapped in
@@ -105,7 +107,21 @@ defaults, extra)` from `core/typography/typography-field.ts` builds one for typo
   `group: { size: 2, labels: ['Before', 'After'] }`: the list must hold whole groups (`min` and
   `max` are multiples of the size), the admin labels items `3 · After`, keeps pairs on one row,
   sorts each upload by file name (`IMG_1.jpg` before `IMG_1-2.jpg`), offers "Sort by name" and a
-  ⇄ button that swaps the items of a group.
+  ⇄ button that swaps the items of a group. `groupWhen: { field, equals }` makes the grouping
+  depend on a setting (the same list read as pairs or as single photos: `photos` and
+  `params.photoSet` in `templates/preset-reel`); `slotGroupOf(slot, values)` gives the group in
+  effect. `alignPairsInList(context, key, enabled)` (`core/pairs`) fits each after photo to its
+  before photo in `prepareAssets`.
+- A library image picked in the settings and kept in presets (a title PNG):
+  `imageAssetField({ label })` in `params` (a media id, `style` scope, widget `image-asset`: the
+  admin opens the media dialog for it) plus `imageAssets: (props) => ({ key: id })` on the
+  template. The worker and the admin preview pass the original file (alpha kept) as
+  `assets.images[key]`. Media cleanup keeps files that presets, projects or renders point at.
+- Jump to settings from the preview: wrap each part of the frame in
+  `<EditTarget section="<ui group id>" field?="<settings path>">` (`core/edit-target`). The
+  innermost mark under the pointer wins, so a section-wide mark around a scene plus finer marks
+  inside it work together. Marks do not change the render (prove it with the pixel compare).
+  See `templates/preset-reel` (`PaletteGradeScene` takes `editPrefix` for its groups).
 - Per-item settings of a list slot (each scene's text, duration or clip): `items: { field, range?,
 length? }` on the slot points at an array param with one entry per item (`itemFields` with
   `forKind: 'image' | 'video'` show a field for one kind of item only). `range` names the item's

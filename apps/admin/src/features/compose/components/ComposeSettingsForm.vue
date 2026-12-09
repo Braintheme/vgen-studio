@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import type { EditTargetRef } from '@vgen/shared';
 import SchemaForm from '@/components/schema-form/SchemaForm.vue';
 import type { FormSectionSpec } from '@/lib/schema-form';
-import type { MusicWidgetsView, SlotItemsView, VideoRangeSource } from '@/features/compose/types';
+import type {
+  MusicWidgetsView,
+  SettingsImageView,
+  SlotItemsView,
+  VideoRangeSource,
+} from '@/features/compose/types';
 import ColorWheelsField from './ColorWheelsField.vue';
+import ImageAssetField from './ImageAssetField.vue';
 import MusicNoticeAlert from './MusicNoticeAlert.vue';
 import MusicRegionField from './MusicRegionField.vue';
 import MusicTrackField from './MusicTrackField.vue';
@@ -20,11 +27,19 @@ defineProps<{
   slotItems: Readonly<Record<string, SlotItemsView>>;
   /** The item being edited per settings array (highlighted), if any. */
   activeItems?: Readonly<Record<string, number>>;
+  /** Library images chosen in settings, by asset id. */
+  images?: Readonly<Record<string, SettingsImageView>>;
+  /** A section (and field) to highlight for a moment (jumped to from the preview). */
+  highlight?: EditTargetRef | null;
 }>();
 
 const emit = defineEmits<{
   /** An item of a list slot was picked in its settings (e.g. to show that scene). */
   selectItem: [field: string, index: number];
+  /** The media dialog for a settings image (`image-asset`). */
+  browseImage: [path: string, label: string];
+  /** A section's "Reset": these settings back to their defaults. */
+  reset: [paths: readonly string[]];
 }>();
 
 const trackId = defineModel<string | null>('trackId', { required: true });
@@ -39,7 +54,12 @@ defineSlots<{
 </script>
 
 <template>
-  <SchemaForm v-model:collapsed="collapsed" :sections="sections">
+  <SchemaForm
+    v-model:collapsed="collapsed"
+    :sections="sections"
+    :highlight="highlight ?? null"
+    @reset="(paths) => emit('reset', paths)"
+  >
     <template #widget:music-track="{ field }">
       <MusicTrackField
         v-model="trackId"
@@ -67,6 +87,13 @@ defineSlots<{
     </template>
     <template #widget:color-wheels="{ field }">
       <ColorWheelsField :field="field" />
+    </template>
+    <template #widget:image-asset="{ field }">
+      <ImageAssetField
+        :field="field"
+        :images="images ?? {}"
+        @browse="(path, label) => emit('browseImage', path, label)"
+      />
     </template>
     <template #widget:sound-effect="{ field }">
       <SoundEffectField :field="field" :tracks="music.tracks" />

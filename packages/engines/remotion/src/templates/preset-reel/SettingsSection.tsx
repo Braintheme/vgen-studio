@@ -1,6 +1,8 @@
 import type { ResolvedImage } from '@vgen/shared';
+import { EditTarget } from '../../core/edit-target/EditTarget.js';
 import type React from 'react';
 import { BackgroundLayer } from '../../core/backgrounds/BackgroundLayer.js';
+import { BlurredBackdrop } from '../../core/primitives/BlurredBackdrop.js';
 import { placeholderImage } from '../../core/composition.js';
 import { fontFamily } from '../../core/fonts.js';
 import type { Layout } from '../../core/layout.js';
@@ -22,6 +24,10 @@ const BOX = {
   landscape: { titleY: 0.12, centerY: 0.56, width: 0.5, height: 0.72 },
 } as const;
 const PERSPECTIVE = 1800;
+/** The line under the screenshots (references/7: "Follow For More :)", ~0.82 H). */
+const FOOTER = { y: 0.82, px: 44 } as const;
+/** A heavily blurred photo behind the screenshots (references/7). */
+const PHOTO_BLUR_PX = 90;
 
 export interface SettingsSectionProps {
   readonly frame: number;
@@ -29,6 +35,8 @@ export interface SettingsSectionProps {
   readonly layout: Layout;
   readonly props: PresetReelProps;
   readonly screens: readonly ResolvedImage[];
+  /** The first edited photo, for the blurred photo background. */
+  readonly backdrop: string;
   readonly timeline: ReelTimeline;
 }
 
@@ -39,6 +47,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   layout,
   props,
   screens,
+  backdrop,
   timeline,
 }) => {
   const { params, texts, style } = props;
@@ -48,7 +57,10 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
     ];
   const screen = screens[screenIndexAt(frame, timeline)] ?? null;
   const aspect = screen ? screen.width / screen.height : PLACEHOLDER_ASPECT;
-  const size = fitInside(aspect, { width: layout.width * box.width, height: layout.height * box.height });
+  const size = fitInside(aspect, {
+    width: layout.width * box.width * params.screenScale,
+    height: layout.height * box.height * params.screenScale,
+  });
   const top = layout.height * box.centerY - size.height / 2;
 
   // A slow float: small tilts and a gentle bob (translation and rotation only, no scale).
@@ -64,51 +76,89 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 
   return (
     <>
-      <BackgroundLayer
-        background={params.background}
-        timeSec={t}
-        layout={layout}
-        seed={props.seed}
-        base={style.colors.background}
-        accent={style.colors.accent}
-      />
+      <EditTarget
+        section="settings-look"
+        field={params.settingsPhotoBg ? 'params.settingsPhotoBg' : 'params.background'}
+      >
+        {params.settingsPhotoBg ? (
+          <BlurredBackdrop
+            src={backdrop}
+            blur={PHOTO_BLUR_PX * layout.unit}
+            brightness={1 - params.settingsPhotoDim}
+            saturation={1}
+            zoom={1.05}
+          />
+        ) : (
+          <BackgroundLayer
+            background={params.background}
+            timeSec={t}
+            layout={layout}
+            seed={props.seed}
+            base={style.colors.background}
+            accent={style.colors.accent}
+          />
+        )}
+      </EditTarget>
       {texts.settingsTitle.enabled ? (
+        <EditTarget section="settings-look" field="texts.settingsTitle">
+          <div
+            style={{
+              ...placeAt(layout.width / 2, layout.height * box.titleY, {
+                transform: 'translate(-50%, -50%)',
+              }),
+              fontFamily: fontFamily(style.fonts.heading),
+              fontWeight: 800,
+              fontSize: TITLE_PX * layout.unit,
+              letterSpacing: '0.08em',
+              whiteSpace: 'nowrap',
+              color: style.colors.text,
+              textShadow: '0 4px 16px rgba(0,0,0,0.6)',
+            }}
+          >
+            {texts.settingsTitle.value}
+          </div>
+        </EditTarget>
+      ) : null}
+      <EditTarget section="settings-look" field="params.screenBorder">
         <div
           style={{
-            ...placeAt(layout.width / 2, layout.height * box.titleY, { transform: 'translate(-50%, -50%)' }),
-            fontFamily: fontFamily(style.fonts.heading),
-            fontWeight: 800,
-            fontSize: TITLE_PX * layout.unit,
-            letterSpacing: '0.08em',
-            whiteSpace: 'nowrap',
-            color: style.colors.text,
-            textShadow: '0 4px 16px rgba(0,0,0,0.6)',
+            ...placeAt((layout.width - size.width) / 2 + float.sway, top + float.bob, {
+              transform: `perspective(${String(PERSPECTIVE * layout.unit)}px) rotateX(${float.rotateX.toFixed(3)}deg) rotateY(${float.rotateY.toFixed(3)}deg)`,
+            }),
+            width: size.width,
+            height: size.height,
           }}
         >
-          {texts.settingsTitle.value}
+          <ScreenshotPanel
+            src={screen?.src ?? SCREEN_PLACEHOLDER}
+            width={size.width}
+            height={size.height}
+            border={{
+              width: params.screenBorder.width * layout.unit,
+              color: params.screenBorder.color,
+              radius: params.screenBorder.radius * layout.unit,
+            }}
+            shadow={60 * layout.unit}
+          />
         </div>
+      </EditTarget>
+      {texts.settingsFooter.enabled && texts.settingsFooter.value.trim() ? (
+        <EditTarget section="settings-look" field="texts.settingsFooter">
+          <div
+            style={{
+              ...placeAt(layout.width / 2, layout.height * FOOTER.y, { transform: 'translate(-50%, -50%)' }),
+              fontFamily: fontFamily(style.fonts.heading),
+              fontWeight: 600,
+              fontSize: FOOTER.px * layout.unit,
+              whiteSpace: 'nowrap',
+              color: style.colors.text,
+              textShadow: '0 3px 12px rgba(0,0,0,0.55)',
+            }}
+          >
+            {texts.settingsFooter.value}
+          </div>
+        </EditTarget>
       ) : null}
-      <div
-        style={{
-          ...placeAt((layout.width - size.width) / 2 + float.sway, top + float.bob, {
-            transform: `perspective(${String(PERSPECTIVE * layout.unit)}px) rotateX(${float.rotateX.toFixed(3)}deg) rotateY(${float.rotateY.toFixed(3)}deg)`,
-          }),
-          width: size.width,
-          height: size.height,
-        }}
-      >
-        <ScreenshotPanel
-          src={screen?.src ?? SCREEN_PLACEHOLDER}
-          width={size.width}
-          height={size.height}
-          border={{
-            width: params.screenBorder.width * layout.unit,
-            color: params.screenBorder.color,
-            radius: params.screenBorder.radius * layout.unit,
-          }}
-          shadow={60 * layout.unit}
-        />
-      </div>
     </>
   );
 };

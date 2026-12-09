@@ -1,6 +1,7 @@
 import type { FontId } from '@vgen/shared';
 import { measureText } from '@remotion/layout-utils';
 import type React from 'react';
+import { Img } from 'remotion';
 import { useMemo } from 'react';
 import { fontFamily, useFonts } from '../fonts.js';
 import type { Layout } from '../layout.js';
@@ -46,6 +47,11 @@ export interface InstagramTitleProps {
   };
   readonly look: InstagramTitleSetup;
   readonly exit?: number;
+  /**
+   * An image (e.g. a PNG logo) under the text: `width` output pixels wide (height follows its
+   * proportions), `gap` output pixels below the text. Aligned like the text.
+   */
+  readonly image?: { readonly src: string; readonly width: number; readonly gap: number } | null;
 }
 
 /** Lines as typed, spaces collapsed, blank lines at the ends dropped. */
@@ -69,6 +75,7 @@ export const InstagramTitle: React.FC<InstagramTitleProps> = ({
   setup,
   look,
   exit,
+  image,
 }) => {
   const loaded = useFonts([look.font]);
   const family = fontFamily(look.font);
@@ -87,7 +94,21 @@ export const InstagramTitle: React.FC<InstagramTitleProps> = ({
         : null,
     [loaded, lines, family, baseSize, look.weight],
   );
-  if (widths === null || lines.length === 0 || (exit ?? 0) >= 1) return null;
+  if ((exit ?? 0) >= 1) return null;
+  if (lines.length === 0) {
+    return image ? (
+      <TitleImage
+        layout={layout}
+        setup={setup}
+        entrance={entrance}
+        frame={frame}
+        fps={fps}
+        image={image}
+        exit={exit}
+      />
+    ) : null;
+  }
+  if (widths === null) return null;
 
   const widest = Math.max(...widths) + 2 * DESIGN.padX * baseSize;
   const fit = fitScale(widest, layout.width - layout.safe.left - layout.safe.right);
@@ -119,85 +140,117 @@ export const InstagramTitle: React.FC<InstagramTitleProps> = ({
   const anchor = titleAnchor(layout, setup);
   const motion = entranceMotion(entrance, entranceAt(entrance, frame, fps, 0));
 
-  return (
-    <div style={titleBlockStyle(layout, anchor, exit)}>
-      <div
-        style={{
-          position: 'relative',
-          width: blockWidth,
-          height: lines.length * rowHeight,
-          fontSize,
-          ...motion,
-        }}
-      >
-        {filled ? (
-          <svg
-            width={blockWidth}
-            height={lines.length * rowHeight}
+  const block = (
+    <div
+      style={{
+        position: 'relative',
+        width: blockWidth,
+        height: lines.length * rowHeight,
+        fontSize,
+        ...motion,
+      }}
+    >
+      {filled ? (
+        <svg
+          width={blockWidth}
+          height={lines.length * rowHeight}
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            overflow: 'visible',
+            ...(shadow ? { filter: `drop-shadow(${shadow})` } : {}),
+          }}
+        >
+          {plates.map((path, index) => (
+            <path
+              key={index}
+              d={path}
+              fill={look.fill.color}
+              fillOpacity={look.fill.mode === 'see-through' ? DESIGN.seeThrough : 1}
+            />
+          ))}
+        </svg>
+      ) : null}
+      {lines.map((line, index) => {
+        const row = rows[index];
+        if (line === '' || !row) return null;
+        const text: React.CSSProperties = {
+          position: 'absolute',
+          inset: 0,
+          textAlign: 'center',
+          whiteSpace: 'pre',
+        };
+        return (
+          <div
+            key={index}
             style={{
               position: 'absolute',
-              left: 0,
-              top: 0,
-              overflow: 'visible',
-              ...(shadow ? { filter: `drop-shadow(${shadow})` } : {}),
+              left: row.left,
+              top: index * rowHeight,
+              width: row.right - row.left,
+              height: rowHeight,
+              lineHeight: `${rowHeight}px`,
+              fontFamily: family,
+              fontWeight: look.weight,
+              transform: SUBPIXEL_TEXT_TRANSFORM,
             }}
           >
-            {plates.map((path, index) => (
-              <path
-                key={index}
-                d={path}
-                fill={look.fill.color}
-                fillOpacity={look.fill.mode === 'see-through' ? DESIGN.seeThrough : 1}
-              />
-            ))}
-          </svg>
-        ) : null}
-        {lines.map((line, index) => {
-          const row = rows[index];
-          if (line === '' || !row) return null;
-          const text: React.CSSProperties = {
-            position: 'absolute',
-            inset: 0,
-            textAlign: 'center',
-            whiteSpace: 'pre',
-          };
-          return (
-            <div
-              key={index}
-              style={{
-                position: 'absolute',
-                left: row.left,
-                top: index * rowHeight,
-                width: row.right - row.left,
-                height: rowHeight,
-                lineHeight: `${rowHeight}px`,
-                fontFamily: family,
-                fontWeight: look.weight,
-                transform: SUBPIXEL_TEXT_TRANSFORM,
-              }}
-            >
-              {outline > 0 ? (
-                // A stroked copy behind the text: the stroke shows outside the letters only.
-                <div
-                  style={{
-                    ...text,
-                    color: look.outline.color,
-                    WebkitTextStroke: `${(2 * outline).toFixed(2)}px ${look.outline.color}`,
-                    textShadow: filled ? undefined : shadow,
-                  }}
-                >
-                  {line}
-                </div>
-              ) : null}
+            {outline > 0 ? (
+              // A stroked copy behind the text: the stroke shows outside the letters only.
               <div
-                style={{ ...text, color: look.color, textShadow: filled || outline > 0 ? undefined : shadow }}
+                style={{
+                  ...text,
+                  color: look.outline.color,
+                  WebkitTextStroke: `${(2 * outline).toFixed(2)}px ${look.outline.color}`,
+                  textShadow: filled ? undefined : shadow,
+                }}
               >
                 {line}
               </div>
+            ) : null}
+            <div
+              style={{ ...text, color: look.color, textShadow: filled || outline > 0 ? undefined : shadow }}
+            >
+              {line}
             </div>
-          );
-        })}
+          </div>
+        );
+      })}
+    </div>
+  );
+  if (!image) return <div style={titleBlockStyle(layout, anchor, exit)}>{block}</div>;
+  return (
+    <div
+      style={{
+        ...titleBlockStyle(layout, anchor, exit),
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: FLEX_ALIGN[look.align],
+      }}
+    >
+      {block}
+      <div style={{ marginTop: image.gap, lineHeight: 0, ...motion }}>
+        <Img src={image.src} style={{ width: image.width, height: 'auto', display: 'block' }} />
       </div>
     </div>
   );
 };
+
+const FLEX_ALIGN = { left: 'flex-start', center: 'center', right: 'flex-end' } as const satisfies Record<
+  TitleAlign,
+  React.CSSProperties['alignItems']
+>;
+
+/** The image alone (the text is empty). */
+const TitleImage: React.FC<
+  Pick<InstagramTitleProps, 'frame' | 'fps' | 'layout' | 'entrance' | 'setup' | 'exit'> & {
+    readonly image: NonNullable<InstagramTitleProps['image']>;
+  }
+> = ({ frame, fps, layout, entrance, setup, exit, image }) => (
+  <div style={titleBlockStyle(layout, titleAnchor(layout, setup), exit)}>
+    <div style={{ lineHeight: 0, ...entranceMotion(entrance, entranceAt(entrance, frame, fps, 0)) }}>
+      <Img src={image.src} style={{ width: image.width, height: 'auto', display: 'block' }} />
+    </div>
+  </div>
+);

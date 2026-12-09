@@ -90,6 +90,9 @@ const WIDTH_FACTORS: Record<AnyFontId, number> = {
   ...EXTRA_WIDTH_FACTORS,
 };
 
+/** Average glyph advance of a font in `em` for mixed-case Latin text (an estimate, no DOM). */
+export const fontWidthFactor = (font: AnyFontId): number => WIDTH_FACTORS[font];
+
 /**
  * Largest font size (<= `max`) at which the longest word of `text` still fits
  * into `maxWidth`. Keeps long words from overflowing without measuring the DOM.

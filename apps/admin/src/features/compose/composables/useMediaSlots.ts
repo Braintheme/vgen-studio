@@ -1,5 +1,6 @@
 import {
   isSlotOff,
+  slotGroupOf,
   isSlotRequired,
   slotAccepts,
   type MediaAssetDto,
@@ -116,7 +117,8 @@ export const useMediaSlots = (
         required: isSlotRequired(slot, settings.value),
         multiple: slot.multiple !== undefined,
         maxItems: slot.multiple?.max ?? 1,
-        group: slot.group ?? null,
+        // A conditional group (`groupWhen`) shows only while its setting is on.
+        group: slotGroupOf(slot, settings.value),
         paired: !slot.multiple && pairOf(template.ui?.slotActions, slot.key) !== null,
         accept: ACCEPT_BY_SLOT_KIND[slot.kind],
         assets: slotIds(media.value[slot.key])
@@ -192,7 +194,9 @@ export const useMediaSlots = (
     // Only what fits is uploaded: a list slot keeps up to `max`, a single slot one file.
     const room = slot.multiple ? Math.max(0, slot.multiple.max - slotIds(media.value[slotKey]).length) : 1;
     // Grouped slots (before/after pairs) take each upload in file name order.
-    const ordered = slot.group ? [...files].sort((a, b) => compareFileNames(a.name, b.name)) : files;
+    const ordered = slotGroupOf(slot, settings.value)
+      ? [...files].sort((a, b) => compareFileNames(a.name, b.name))
+      : files;
     const accepted = ordered.slice(0, room);
     if (accepted.length < files.length) {
       notify.warning(
@@ -270,7 +274,8 @@ export const useMediaSlots = (
       setMedia({ ...media.value, [slotKey]: ids });
     },
     swapInGroup: (slotKey, index) => {
-      const size = template.mediaSlots.find((slot) => slot.key === slotKey)?.group?.size;
+      const slot = template.mediaSlots.find((candidate) => candidate.key === slotKey);
+      const size = slot ? slotGroupOf(slot, settings.value)?.size : undefined;
       if (!size) return;
       const ids = slotIds(media.value[slotKey]);
       const start = index - (index % size);

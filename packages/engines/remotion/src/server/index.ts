@@ -94,6 +94,12 @@ export const createRemotionEngine = (options: RemotionEngineOptions): RenderEngi
           outputLocation: outputPath,
           codec: 'h264',
           pixelFormat: 'yuv420p',
+          // Lossless frames from Chrome: the default (JPEG at 80) softened fine detail before x264.
+          imageFormat: 'png',
+          // BT.709 matrix and tags like a Final Cut export. The default converts with BT.601 and
+          // tags an sRGB transfer with no matrix: QuickTime then shifts skin tones and lifts the
+          // shadows (their noise shows).
+          colorSpace: 'bt709',
           crf: encoding.crf,
           x264Preset: encoding.x264Preset,
           encodingMaxRate: encoding.maxBitrate,

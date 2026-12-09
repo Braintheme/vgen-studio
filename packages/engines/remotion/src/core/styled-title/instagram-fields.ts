@@ -68,6 +68,8 @@ export interface TitleGroupsOptions {
   readonly entranceField: PropPath;
   /** The template's size fields plus position and offset. */
   readonly layoutFields: readonly PropPath[];
+  /** More fields of the `instagram` group, after the style select (e.g. an image under the text). */
+  readonly instagramFields?: readonly PropPath[];
 }
 
 /**
@@ -86,7 +88,7 @@ export const titleGroups = (options: TitleGroupsOptions): UiFieldGroup[] => [
     id: 'title-instagram',
     label: options.title.label,
     visibleWhen: { field: 'params.titleStyle', equals: [INSTAGRAM_TITLE] },
-    fields: [options.textPath, 'params.titleStyle'],
+    fields: [options.textPath, 'params.titleStyle', ...(options.instagramFields ?? [])],
     popovers: [
       {
         id: 'title-ig-font',

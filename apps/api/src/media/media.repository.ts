@@ -152,22 +152,35 @@ export class MediaRepository {
     return new Map(rows.map((row) => [row.id, row.count]));
   }
 
-  /** Uploaded photos / videos older than `before`, used by no render, project or group and not in `keepIds`. */
+  /**
+   * Uploaded photos / videos older than `before`, used by no render, project, preset (settings
+   * images) or group and not in `keepIds`.
+   */
   findUnused(before: Date, keepIds: readonly string[]): Promise<MediaAssetEntity[]> {
-    return this.repository
-      .createQueryBuilder('asset')
-      .where('asset.role = :role', { role: 'upload' })
-      .andWhere('asset.kind IN (:...kinds)', { kinds: [...LIBRARY_MEDIA_KINDS] })
-      .andWhere('asset.createdAt < :before', { before })
-      .andWhere(keepIds.length > 0 ? 'asset.id NOT IN (:...keep)' : 'TRUE', { keep: [...keepIds] })
-      .andWhere(
-        `NOT EXISTS (SELECT 1 FROM render_job r, LATERAL (${RENDER_MEDIA_IDS}) used WHERE used.ref = asset.id::text)`,
-      )
-      .andWhere(
-        `NOT EXISTS (SELECT 1 FROM project p, LATERAL (${PROJECT_MEDIA_IDS}) used WHERE used.ref = asset.id::text)`,
-      )
-      .andWhere('NOT EXISTS (SELECT 1 FROM media_group_item gi WHERE gi.asset_id = asset.id)')
-      .getMany();
+    return (
+      this.repository
+        .createQueryBuilder('asset')
+        .where('asset.role = :role', { role: 'upload' })
+        .andWhere('asset.kind IN (:...kinds)', { kinds: [...LIBRARY_MEDIA_KINDS] })
+        .andWhere('asset.createdAt < :before', { before })
+        .andWhere(keepIds.length > 0 ? 'asset.id NOT IN (:...keep)' : 'TRUE', { keep: [...keepIds] })
+        .andWhere(
+          `NOT EXISTS (SELECT 1 FROM render_job r, LATERAL (${RENDER_MEDIA_IDS}) used WHERE used.ref = asset.id::text)`,
+        )
+        .andWhere(
+          `NOT EXISTS (SELECT 1 FROM project p, LATERAL (${PROJECT_MEDIA_IDS}) used WHERE used.ref = asset.id::text)`,
+        )
+        .andWhere('NOT EXISTS (SELECT 1 FROM media_group_item gi WHERE gi.asset_id = asset.id)')
+        // Images chosen in settings (a title's PNG, `imageAssetField`) of presets, projects, renders.
+        .andWhere(
+          `NOT EXISTS (SELECT 1 FROM style_preset sp WHERE strpos(sp.props::text, asset.id::text) > 0)`,
+        )
+        .andWhere(`NOT EXISTS (SELECT 1 FROM project p WHERE strpos(p.settings::text, asset.id::text) > 0)`)
+        .andWhere(
+          `NOT EXISTS (SELECT 1 FROM render_job r WHERE strpos((r.props->'params')::text, asset.id::text) > 0)`,
+        )
+        .getMany()
+    );
   }
 
   /** Uploaded photos / videos that have a preview but no thumbnail yet (uploaded before thumbnails). */

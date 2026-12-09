@@ -40,6 +40,27 @@ export interface ReelTimelineInput {
   readonly shutterBeforeSec: number;
   /** Another finale's own length (the palette process), replacing the card's holds and reveal. */
   readonly finaleSec?: number | null;
+  /**
+   * What the card shows: one before/after pair (the default), several pairs one after another
+   * (each with its reveal, hard cuts between pairs), or edited photos only (crossfading).
+   */
+  readonly photoSet?: PhotoSet;
+  /** Pairs or photos in the list (list modes). */
+  readonly items?: number;
+  /** How long each photo shows (`photos`). */
+  readonly photoSec?: number;
+}
+
+export const PHOTO_SETS = ['pair', 'pairs', 'photos'] as const;
+export type PhotoSet = (typeof PHOTO_SETS)[number];
+
+/** One shown item of the card: a pair (its reveal starts at `reveal`) or a photo. */
+export interface CardItem {
+  /** Absolute frames; `to` exclusive. */
+  readonly from: number;
+  readonly to: number;
+  /** Absolute start of the item's before/after reveal (`null` for a photo). */
+  readonly reveal: number | null;
 }
 
 export interface ReelTimeline {
@@ -55,7 +76,12 @@ export interface ReelTimeline {
   readonly punchIn: { readonly from: number; readonly duration: number } | null;
   /** The title leaves with the punch-in, otherwise it rides the seam out with the clip. */
   readonly titleExit: number | null;
+  /** The first item's reveal (posters, the palette finale's placeholder). */
   readonly reveal: { readonly from: number; readonly duration: number };
+  /** The card's items in order (one for a single pair; empty for the palette finale). */
+  readonly items: readonly CardItem[];
+  /** Crossfade between photos (`photos`), frames. */
+  readonly photoFadeFrames: number;
   /** Start of the shutter sound. */
   readonly shutterAt: number;
   /**
@@ -64,10 +90,14 @@ export interface ReelTimeline {
    * never spills back into the cut to the card.
    */
   readonly swooshAt: number;
+  /** Every reveal's swoosh (one per pair); empty for photos only. */
+  readonly swooshAts: readonly number[];
 }
 
 /** The swoosh starts this many frames before the wipe. */
 const SWOOSH_LEAD_FRAMES = 2;
+/** Crossfade between photos (photos only), seconds. */
+export const PHOTO_FADE_SEC = 0.35;
 
 export const reelTimeline = (input: ReelTimelineInput): ReelTimeline => {
   const frames = (sec: number): number => Math.round(sec * input.fps);
@@ -81,12 +111,29 @@ export const reelTimeline = (input: ReelTimelineInput): ReelTimeline => {
   const before = frames(input.beforeHoldSec);
   const revealFrames = Math.max(1, frames(input.revealSec));
   const finale = input.finaleSec ?? null;
+  const photoSet = input.photoSet ?? 'pair';
+  const count = photoSet === 'pair' ? 1 : Math.max(1, input.items ?? 1);
+  const itemFrames =
+    photoSet === 'photos'
+      ? Math.max(1, frames(input.photoSec ?? 1))
+      : before + revealFrames + frames(input.afterHoldSec);
+  const items: CardItem[] =
+    finale === null
+      ? Array.from({ length: count }, (_, index) => {
+          const from = settings.to + index * itemFrames;
+          return { from, to: from + itemFrames, reveal: photoSet === 'photos' ? null : from + before };
+        })
+      : [];
   const card =
     finale === null
-      ? { from: settings.to, to: settings.to + before + revealFrames + frames(input.afterHoldSec) }
+      ? { from: settings.to, to: settings.to + count * itemFrames }
       : { from: settings.to, to: settings.to + Math.max(1, frames(finale)) };
+  const firstReveal = items[0]?.reveal ?? null;
   const reveal =
-    finale === null ? { from: card.from + before, duration: revealFrames } : { from: card.from, duration: 1 };
+    firstReveal !== null ? { from: firstReveal, duration: revealFrames } : { from: card.from, duration: 1 };
+  const swooshAts = items.flatMap((item) =>
+    item.reveal === null ? [] : [Math.max(item.from, item.reveal - SWOOSH_LEAD_FRAMES)],
+  );
 
   const punchFrames = frames(TIMING.punchIn);
   const punchFrom = input.punchInAtSec === null ? null : frames(input.punchInAtSec);
@@ -106,10 +153,19 @@ export const reelTimeline = (input: ReelTimelineInput): ReelTimeline => {
     punchIn,
     titleExit: punchIn ? punchIn.from : null,
     reveal,
+    items,
+    photoFadeFrames: Math.min(Math.round(itemFrames / 2), frames(PHOTO_FADE_SEC)),
     // Click, then the zoom out of the clip (the seam starts half a seam before the cut).
     shutterAt: Math.max(0, clip.to - Math.round(seamFrames / 2) - frames(input.shutterBeforeSec)),
     swooshAt: Math.max(card.from, reveal.from - SWOOSH_LEAD_FRAMES),
+    swooshAts,
   };
+};
+
+/** The card item showing at an absolute frame (the last one past the end). */
+export const cardItemAt = (frame: number, timeline: ReelTimeline): number => {
+  const index = timeline.items.findIndex((item) => frame < item.to);
+  return index === -1 ? Math.max(0, timeline.items.length - 1) : index;
 };
 
 /** Which screenshot shows at a frame local to the settings section (hard switches). */

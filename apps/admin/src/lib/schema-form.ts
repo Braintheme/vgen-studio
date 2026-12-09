@@ -88,6 +88,8 @@ export interface SectionLayout {
   readonly popovers?: readonly SectionPopover[];
   /** Shown only while another field holds one of the values (see `visibleSections`). */
   readonly visibleWhen?: UiVisibleWhen;
+  /** A "Reset" button puts the section's settings back to their defaults. */
+  readonly resettable?: boolean;
 }
 
 export interface SectionPopover {
@@ -101,6 +103,8 @@ export interface FormSectionSpec {
   readonly title: string;
   readonly fields: readonly FieldSpec[];
   readonly visibleWhen?: UiVisibleWhen;
+  /** Settings paths a "Reset" button puts back to their defaults (resettable sections only). */
+  readonly resetPaths?: readonly string[];
 }
 
 type Node = Readonly<Record<string, unknown>>;
@@ -364,6 +368,9 @@ export const buildFormSections = (
       id: section.id,
       title: section.title,
       ...(section.visibleWhen ? { visibleWhen: section.visibleWhen } : {}),
+      ...(section.resettable
+        ? { resetPaths: [...section.paths, ...(section.popovers ?? []).flatMap((popover) => popover.fields)] }
+        : {}),
       fields: [
         ...fieldsAt(section.paths),
         ...(section.popovers ?? []).flatMap((popover): FieldSpec[] => {
@@ -414,3 +421,7 @@ export const summarizeFields = (fields: readonly FieldSpec[], values: unknown): 
   }
   return { text: parts.slice(0, SUMMARY_PARTS).join(' · '), colors };
 };
+
+/** The settings paths a form row stands for: its own, or those of the fields in its popover. */
+export const formFieldPaths = (field: FieldSpec): readonly string[] =>
+  field.kind === 'popover' ? field.fields.flatMap(formFieldPaths) : [field.path];

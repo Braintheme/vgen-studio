@@ -2,6 +2,7 @@ import type { TextField } from '@vgen/shared';
 import type React from 'react';
 import { useMemo } from 'react';
 import { mixHex } from '../color.js';
+import { EditTarget } from '../edit-target/EditTarget.js';
 import type { Layout } from '../layout.js';
 import { cubicBezier, ease, mix, progress } from '../motion.js';
 import { ACCENT_MIN_CHROMA, darkestColor, paletteWedges } from '../palette/extract.js';
@@ -70,6 +71,11 @@ export interface PaletteGradeSceneProps {
   /** The template's seed (the variation option is applied on top). */
   readonly seed: number;
   readonly fontsLoaded: boolean;
+  /**
+   * Marks the parts for the admin's jump to settings: `<prefix>particles` (pie, dot, particles,
+   * ripples) and `<prefix>labels` (the template's `paletteGradeGroups` id prefix). None: unmarked.
+   */
+  readonly editPrefix?: string;
 }
 
 /**
@@ -91,6 +97,7 @@ export const PaletteGradeScene: React.FC<PaletteGradeSceneProps> = ({
   textColor,
   seed: baseSeed,
   fontsLoaded,
+  editPrefix,
 }) => {
   // Variation 1 keeps the template's own seed: the default look never changes.
   const seed = baseSeed + (params.variation - 1) * 7919;
@@ -221,6 +228,9 @@ export const PaletteGradeScene: React.FC<PaletteGradeSceneProps> = ({
   const landedAt = t.burst.from + t.burst.duration - 1;
   const ripple = (frame - landedAt) / Math.round(RIPPLE.sec * fps);
 
+  const mark = (part: 'particles' | 'labels', node: React.ReactNode): React.ReactNode =>
+    editPrefix === undefined ? node : <EditTarget section={`${editPrefix}${part}`}>{node}</EditTarget>;
+
   return (
     <>
       {stages.map((stage, index) =>
@@ -238,59 +248,67 @@ export const PaletteGradeScene: React.FC<PaletteGradeSceneProps> = ({
           />
         ) : null,
       )}
-      {showWheel ? (
-        <PaletteWheel
-          wedges={wheel}
-          x={centerX}
-          y={centerY}
-          radius={WHEEL_RADIUS * short}
-          scale={mix(1, DOT_DIAMETER / (2 * WHEEL_RADIUS), collapse)}
-          rotate={COLLAPSE_TURN * collapse}
-          startAngle={WHEEL_START}
-        />
-      ) : null}
-      {params.ripples
-        ? landings.map(({ x, y, particle }, index) => (
-            <Ripple
-              key={index}
-              x={x}
-              y={y}
-              progress={ripple}
-              from={particle.size * RIPPLE.from}
-              to={particle.size * RIPPLE.to}
-              color={particle.color}
-              strokeWidth={Math.max(1.5 * layout.unit, particle.size * 0.1)}
-              rotate={-90 + index * 137}
+      {mark(
+        'particles',
+        <>
+          {showWheel ? (
+            <PaletteWheel
+              wedges={wheel}
+              x={centerX}
+              y={centerY}
+              radius={WHEEL_RADIUS * short}
+              scale={mix(1, DOT_DIAMETER / (2 * WHEEL_RADIUS), collapse)}
+              rotate={COLLAPSE_TURN * collapse}
+              startAngle={WHEEL_START}
             />
-          ))
-        : null}
-      {burst > 0 && (scatterAlpha > 0 || landAlpha > 0) ? (
-        <ParticleBurst
-          particles={particles}
-          x={centerX}
-          y={centerY}
-          progress={burst}
-          trail={trail.trail}
-          trailSpan={trail.span}
-          shape={params.particleShape}
-          drift={
-            params.particleDrift ? { amplitude: DRIFT_AMPLITUDE * short, time: frame / fps, seed } : null
-          }
-          opacity={(particle) => (particle.kind === 'land' ? landAlpha : scatterAlpha)}
-        />
-      ) : null}
-      <GradeLabel
-        frame={frame}
-        fps={fps}
-        layout={layout}
-        swap={t.label}
-        texts={texts}
-        params={params}
-        fontFamily={fontFamily}
-        textColor={textColor}
-        seed={seed}
-        fontsLoaded={fontsLoaded}
-      />
+          ) : null}
+          {params.ripples
+            ? landings.map(({ x, y, particle }, index) => (
+                <Ripple
+                  key={index}
+                  x={x}
+                  y={y}
+                  progress={ripple}
+                  from={particle.size * RIPPLE.from}
+                  to={particle.size * RIPPLE.to}
+                  color={particle.color}
+                  strokeWidth={Math.max(1.5 * layout.unit, particle.size * 0.1)}
+                  rotate={-90 + index * 137}
+                />
+              ))
+            : null}
+          {burst > 0 && (scatterAlpha > 0 || landAlpha > 0) ? (
+            <ParticleBurst
+              particles={particles}
+              x={centerX}
+              y={centerY}
+              progress={burst}
+              trail={trail.trail}
+              trailSpan={trail.span}
+              shape={params.particleShape}
+              drift={
+                params.particleDrift ? { amplitude: DRIFT_AMPLITUDE * short, time: frame / fps, seed } : null
+              }
+              opacity={(particle) => (particle.kind === 'land' ? landAlpha : scatterAlpha)}
+            />
+          ) : null}
+        </>,
+      )}
+      {mark(
+        'labels',
+        <GradeLabel
+          frame={frame}
+          fps={fps}
+          layout={layout}
+          swap={t.label}
+          texts={texts}
+          params={params}
+          fontFamily={fontFamily}
+          textColor={textColor}
+          seed={seed}
+          fontsLoaded={fontsLoaded}
+        />,
+      )}
     </>
   );
 };

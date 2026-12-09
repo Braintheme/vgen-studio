@@ -13,6 +13,7 @@ import {
   type TemplateDefinition,
 } from '@vgen/shared';
 import { computed, type ComputedRef, type Ref } from 'vue';
+import { useMediaAssets } from '@/queries/media';
 import type { DraftMedia } from '@/stores/compose-draft';
 import type { OutputSummary } from '@/features/compose/types';
 import type { TemplateSettings } from './useComposeForm';
@@ -70,6 +71,9 @@ export const useComposePreview = ({
   music,
   tracks,
 }: ComposePreviewDeps): ComposePreviewState => {
+  // Library images chosen in settings (a title's PNG): the original file keeps transparency.
+  const imageIds = computed(() => template.imageAssets?.({ ...settings.value, media: media.value }) ?? {});
+  const { assets: imageAssets } = useMediaAssets(() => Object.values(imageIds.value));
   const input = computed<PlayerInput>(() => {
     const props: BaseProps = { ...settings.value, media: media.value };
     const resolvedMedia: Record<string, ResolvedMedia[string]> = {};
@@ -94,10 +98,17 @@ export const useComposePreview = ({
       const track = tracks.value.find((candidate) => candidate.id === trackId);
       if (track) sounds[cue] = { src: track.url, durationSec: track.durationSec };
     }
+    const images: Record<string, ResolvedImage> = {};
+    for (const [key, id] of Object.entries(imageIds.value)) {
+      const asset = imageAssets.value.get(id);
+      if (asset?.kind === 'image') {
+        images[key] = { kind: 'image', src: asset.url, width: asset.width ?? 0, height: asset.height ?? 0 };
+      }
+    }
     return {
       template,
       props,
-      assets: { media: resolvedMedia, music: music.value, sounds },
+      assets: { media: resolvedMedia, music: music.value, sounds, images },
       metadata: template.resolveMetadata(props),
     };
   });

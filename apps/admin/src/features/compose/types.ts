@@ -10,6 +10,7 @@ import type {
   TemplateOutput,
   TextLook,
 } from '@vgen/shared';
+import type { TargetBox } from '@/lib/edit-targets';
 import type { FieldSpec } from '@/lib/schema-form';
 import type { StageBox } from '@/lib/text-stage';
 import type { WaveformSource } from '@/lib/waveform-region';
@@ -97,6 +98,13 @@ export interface MediaPickerGroup {
   readonly previewUrl: string | null;
 }
 
+/** A library image chosen in settings (`image-asset` widget). */
+export interface SettingsImageView {
+  readonly name: string;
+  /** The original file (a PNG keeps its transparency). */
+  readonly url: string;
+}
+
 export interface MediaPickerSlot {
   readonly key: string;
   readonly label: string;
@@ -176,4 +184,15 @@ export interface StageLayerView {
   /** The positioned row (its width is the layer's) and the visible box inside. */
   readonly row: StageBox;
   readonly box: StageBox;
+}
+
+/** A marked part of the preview frame under the pointer: its settings and its box. */
+export interface PreviewTargetView {
+  /** The settings group (form section id) and the one field, if marked. */
+  readonly section: string;
+  readonly field?: string;
+  /** The section's title. */
+  readonly label: string;
+  /** CSS pixels, relative to the box over the player. */
+  readonly box: TargetBox;
 }

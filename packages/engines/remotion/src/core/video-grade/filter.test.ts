@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gradeFilter, TABLE_STEPS, wheelTint } from './filter.js';
-import { videoGradeField, type VideoGrade } from './schema.js';
+import { gradeFilter, sharpenKernel, TABLE_STEPS, wheelTint } from './filter.js';
+import { isNeutralGrade, videoGradeField, type VideoGrade } from './schema.js';
 
 const grade = (overrides: Record<string, unknown> = {}): VideoGrade => videoGradeField().parse(overrides);
 const mid = TABLE_STEPS / 2;
@@ -47,5 +47,19 @@ describe('clip grade filter', () => {
     // Fully desaturated: every row is the luminance weights.
     expect(matrix.slice(0, 3)).toEqual(matrix.slice(5, 8));
     expect((matrix[0] ?? 0) + (matrix[1] ?? 0) + (matrix[2] ?? 0)).toBeCloseTo(1);
+  });
+});
+
+describe('clip sharpening', () => {
+  it('is off at 0 and keeps flat areas (the kernel sums to 1)', () => {
+    expect(sharpenKernel(0)).toBeNull();
+    const kernel = sharpenKernel(40) ?? [];
+    expect(kernel.reduce((sum, value) => sum + value, 0)).toBeCloseTo(1);
+    expect(kernel[4]).toBeGreaterThan(1);
+  });
+
+  it('makes a grade non-neutral without changing its colours', () => {
+    expect(isNeutralGrade(grade({ sharpen: 30 }))).toBe(false);
+    expect(gradeFilter(grade({ sharpen: 30 }))).toBeNull();
   });
 });

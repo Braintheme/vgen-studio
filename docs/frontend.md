@@ -177,6 +177,23 @@ editing.ts`).
 - The editor opens on the frame where the edited scene's text has settled (`itemFrame`): text
   fading in is not pickable.
 
+## Jump to settings from the preview
+
+In templates without the on-frame text editor, hovering the preview outlines the part of the
+frame under the pointer and shows a pencil with its settings group; a click opens that form
+section, scrolls to it (or to the one field the part stands for) and highlights it for a moment.
+
+- The engine marks parts: `EditTarget` (`packages/engines/remotion/src/core/edit-target`) wraps
+  them in a `display: contents` element with `data-edit-section` (a `ui.groups[].id`) and an
+  optional `data-edit-field` (a settings path). No box of its own: renders stay identical.
+  Unmarked templates show nothing.
+- Admin: `usePreviewTargets` (the mark under the pointer: `lib/edit-targets.ts` `markAt`, the
+  union of its children's boxes, measured every animation frame while the pointer is over the
+  player, so it follows playback; faint parts and hidden sections are skipped),
+  `PreviewTargets.vue` (outline + pencil), `useSettingsJump` (unfolds, scrolls, highlights).
+  `SchemaForm` puts `data-form-section` on sections and `data-form-field` (the paths a row
+  stands for, a popover's included) on rows.
+
 ## Engine previews
 
 The admin never imports an engine's UI code directly. `engines/players.ts` lazy-loads the

@@ -25,7 +25,7 @@ describe('describeError', () => {
 
 describe('quality presets', () => {
   it('social is capped, high is not; unknown presets fall back to social', () => {
-    expect(QUALITY_PRESETS.social).toMatchObject({ crf: 18, maxBitrate: '20M', audioSampleRate: 48000 });
+    expect(QUALITY_PRESETS.social).toMatchObject({ crf: 15, maxBitrate: '40M', audioSampleRate: 48000 });
     expect(QUALITY_PRESETS.high.maxBitrate).toBeNull();
     expect(QUALITY_PRESETS.high.crf).toBeLessThan(QUALITY_PRESETS.social.crf);
     expect(encodingFor('nope')).toBe(QUALITY_PRESETS.social);

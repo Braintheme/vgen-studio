@@ -23,13 +23,26 @@ export interface InstantCardGeometry {
   };
 }
 
-/** Card geometry for a card `width` px wide. */
-export const instantCardGeometry = (width: number): InstantCardGeometry => {
-  const inset = width * CARD.inset;
-  const insetTop = width * CARD.insetTop;
+/** The caption strip's depth of references/2, relative to the card width. */
+export const INSTANT_CARD_CAPTION = CARD.caption;
+/** The thinnest caption strip (no text): as deep as the border above the photo. */
+export const INSTANT_CARD_NO_CAPTION = CARD.insetTop;
+
+/**
+ * Card geometry for a card `width` px wide; `caption`: the caption strip's depth relative to the
+ * width (default: the reference's); `border`: the border around the photo, times the reference's
+ * (0: the photo reaches the card's edges).
+ */
+export const instantCardGeometry = (
+  width: number,
+  caption: number = CARD.caption,
+  border = 1,
+): InstantCardGeometry => {
+  const inset = width * CARD.inset * border;
+  const insetTop = width * CARD.insetTop * border;
   const windowWidth = width - 2 * inset;
   const windowHeight = windowWidth / CARD.windowAspect;
-  const captionHeight = width * CARD.caption;
+  const captionHeight = width * caption;
   return {
     width,
     height: insetTop + windowHeight + captionHeight,
@@ -45,6 +58,8 @@ export interface InstantCardProps {
   readonly geometry: InstantCardGeometry;
   readonly color: string;
   readonly radius: number;
+  /** The border, times the reference's (as given to `instantCardGeometry`): rounds the photo window. */
+  readonly border?: number;
   /** Shadow length, output pixels. */
   readonly shadow: number;
   /** Contents of the photo window (clipped to it). */
@@ -59,6 +74,7 @@ export const InstantCard: React.FC<InstantCardProps> = ({
   geometry,
   color,
   radius,
+  border = 1,
   shadow,
   children,
   caption,
@@ -85,7 +101,8 @@ export const InstantCard: React.FC<InstantCardProps> = ({
         width: geometry.window.width,
         height: geometry.window.height,
         overflow: 'hidden',
-        borderRadius: radius * 0.35,
+        // The reference's inner rounding with its border; the card's own without a border.
+        borderRadius: radius * (border >= 1 ? 0.35 : 1 - 0.65 * border),
         background: '#111',
       }}
     >

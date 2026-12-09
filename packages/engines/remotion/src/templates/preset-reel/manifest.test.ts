@@ -98,3 +98,79 @@ describe('preset-reel settings screenshots', () => {
     expect(short.totalFrames).toBe(full.totalFrames - 3 * full.screenFrames);
   });
 });
+
+describe('preset-reel finale photos', () => {
+  const OTHER = '00000000-0000-4000-8000-000000000002';
+  const base = { clip: ASSET, settings: [ASSET] };
+
+  it('keeps one before/after pair by default', () => {
+    const result = parse({ media: { ...base, before: ASSET, after: ASSET } });
+    expect(result.success).toBe(true);
+    expect(result.data?.params.photoSet).toBe('pair');
+    expect(parse({ media: base }).success).toBe(false);
+  });
+
+  it('takes a list of pairs, whole pairs only', () => {
+    const params = { photoSet: 'pairs' };
+    expect(parse({ media: { ...base, photos: [ASSET, OTHER, ASSET, OTHER] }, params }).success).toBe(true);
+    expect(parse({ media: { ...base, photos: [ASSET, OTHER, ASSET] }, params }).success).toBe(false);
+    expect(parse({ media: base, params }).success).toBe(false);
+  });
+
+  it('takes any count of single photos, without the pair slots', () => {
+    const result = parse({
+      media: { ...base, photos: [ASSET, OTHER, ASSET] },
+      params: { photoSet: 'photos' },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('gives one card item per pair or per photo', () => {
+    const photos = [ASSET, OTHER, ASSET, OTHER];
+    const pairs = parse({ media: { ...base, photos }, params: { photoSet: 'pairs' } }).data;
+    const single = parse({ media: { ...base, photos }, params: { photoSet: 'photos' } }).data;
+    if (!pairs || !single) throw new Error('Props must be valid');
+    expect(timelineOf(pairs).items).toHaveLength(2);
+    expect(timelineOf(single).items).toHaveLength(4);
+  });
+});
+
+describe('preset-reel CTA and title image', () => {
+  it('are off by default', () => {
+    const { data } = parse({ media: { ...media, settings: [ASSET] } });
+    expect(data?.params.cta).toBe(false);
+    expect(data?.params.titleImage).toBeNull();
+    if (!data) throw new Error('Props must be valid');
+    expect(presetReelTemplate.imageAssets?.(data)).toEqual({});
+  });
+
+  it('save their settings and texts in presets', () => {
+    const settings = {
+      texts: {
+        ctaQuestion: { enabled: true, value: 'WANT THIS LOOK?' },
+        ctaLead: { enabled: true, value: 'COMMENT' },
+        ctaWord: { enabled: true, value: 'PRESET' },
+        settingsFooter: { enabled: true, value: 'Follow for more' },
+      },
+      params: {
+        cta: true,
+        ctaTopColor: '#ffffff',
+        titleImage: ASSET,
+        titleImageWidth: 0.5,
+        screenScale: 0.8,
+        settingsPhotoBg: true,
+        photoSet: 'pairs',
+        cardSize: 0.8,
+        cardBorder: 0,
+        cardCorners: 0,
+      },
+    };
+    expect(pickByScope(presetReelTemplate.settingsSchema, settings, 'style')).toEqual(settings);
+  });
+
+  it('asks the worker for the title image', () => {
+    const { data } = parse({ media: { ...media, settings: [ASSET] }, params: { titleImage: ASSET } });
+    if (!data) throw new Error('Props must be valid');
+    expect(presetReelTemplate.imageAssets?.(data)).toEqual({ title: ASSET });
+  });
+});

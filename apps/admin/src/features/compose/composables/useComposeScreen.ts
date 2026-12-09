@@ -10,10 +10,11 @@ import type { PlayerAdapter } from '@/engines/players';
 import { visibleSections, type FormSectionSpec } from '@/lib/schema-form';
 import { ROUTE_PARAMS } from '@/lib/routes';
 import { cloneJson } from '@/lib/utils';
-import { COLLAPSED_SCOPE, DRAFT_NOTICE_TITLE } from '@/features/compose/constants';
+import { COLLAPSED_SCOPE, DRAFT_NOTICE_TITLE, FIELD_SLOT_PREFIX } from '@/features/compose/constants';
 import type {
   OutputSummary,
   PosterPreviewView,
+  SettingsImageView,
   SlotItemsView,
   VideoRangeSource,
 } from '@/features/compose/types';
@@ -24,11 +25,14 @@ import { useComposeMusic, type ComposeMusicState } from './useComposeMusic';
 import { useComposePresets, type ComposePresetsState } from './useComposePresets';
 import { useComposePreview } from './useComposePreview';
 import { useComposeVideoRanges } from './useComposeVideoRanges';
+import { usePreviewTargets, type PreviewTargetsState } from './usePreviewTargets';
+import { useSettingsJump, type SettingsJumpState } from './useSettingsJump';
 import { useGenerateRender } from './useGenerateRender';
 import { useMediaPicker, type MediaPickerState } from './useMediaPicker';
 import { useMediaSlots, type MediaSlotsState } from './useMediaSlots';
 import { usePlayerAdapter } from './usePlayerAdapter';
 import { usePosterPreview } from './usePosterPreview';
+import { useSettingsImages } from './useSettingsImages';
 import { useSlotItemViews, useSlotItems } from './useSlotItems';
 import { useTextLayers, type TextLayersState } from './useTextLayers';
 import { useTextStage, type TextStageState } from './useTextStage';
@@ -39,6 +43,8 @@ export interface ComposeScreenReady {
   readonly template: TemplateDefinition;
   /** Form sections for the current values (groups of unused options are hidden). */
   readonly sections: ComputedRef<readonly FormSectionSpec[]>;
+  /** A section's "Reset": its settings back to the template defaults. */
+  readonly resetSettings: (paths: readonly string[]) => void;
   /** Folded form sections, remembered per template. */
   readonly collapsedSections: WritableComputedRef<readonly string[]>;
   readonly media: Omit<MediaSlotsState, 'validate' | 'assets'>;
@@ -50,6 +56,8 @@ export interface ComposeScreenReady {
   readonly slotItems: ComputedRef<Readonly<Record<string, SlotItemsView>>>;
   /** The video each `video-range` field trims, by field path. */
   readonly videoSources: ComputedRef<Readonly<Record<string, VideoRangeSource | null>>>;
+  /** Library images chosen in settings (`image-asset`), by asset id. */
+  readonly settingsImages: ComputedRef<Readonly<Record<string, SettingsImageView>>>;
   readonly player: ShallowRef<PlayerAdapter<HTMLElement> | null>;
   /** The mounted preview player (null until it is), set by the preview panel. */
   readonly playerHandle: ShallowRef<PlayerHandle | null>;
@@ -59,6 +67,10 @@ export interface ComposeScreenReady {
   readonly textLayers: TextLayersState;
   /** The frame side of the text editor (only used when `textLayers.enabled`). */
   readonly textStage: TextStageState;
+  /** Parts of the preview frame that open their settings (templates without text layers). */
+  readonly previewTargets: PreviewTargetsState;
+  /** Opens a form section from the preview and highlights it. */
+  readonly settingsJump: SettingsJumpState;
   readonly playerUnavailable: ShallowRef<boolean>;
   readonly preview: ReturnType<typeof useComposePreview>['input'];
   readonly summary: ComputedRef<OutputSummary>;
@@ -145,7 +157,15 @@ export const useComposeScreen = (
     assets,
     ...media
   } = useMediaSlots(template, draft.media, setMedia, reportDraftFix, settings);
-  const picker = useMediaPicker(template, draft.media, media.pick);
+  // The dialog also picks settings images (`image-asset`): `field:<path>` sets that field.
+  const picker = useMediaPicker(template, draft.media, (key, ids) => {
+    if (key.startsWith(FIELD_SLOT_PREFIX)) {
+      form.setFieldValue(key.slice(FIELD_SLOT_PREFIX.length), ids[0] ?? null);
+    } else {
+      media.pick(key, ids);
+    }
+  });
+  const settingsImages = useSettingsImages(template, settings, draft.media);
   const videoRanges = useComposeVideoRanges({
     template,
     sections: form.sections,
@@ -207,16 +227,28 @@ export const useComposeScreen = (
     beforeQueue: draft.flush,
   });
 
+  const sections = computed(() => visibleSections(form.sections, form.values));
+  const collapsedSections = useCollapsedSections(`${COLLAPSED_SCOPE}:${template.id}`);
+  const sectionTitles = computed(() =>
+    Object.fromEntries(sections.value.map((section) => [section.id, section.title])),
+  );
+  const previewTargets = usePreviewTargets(
+    () => sectionTitles.value,
+    () => !textLayers.enabled,
+  );
+
   return {
     status: 'ready',
     template,
-    sections: computed(() => visibleSections(form.sections, form.values)),
-    collapsedSections: useCollapsedSections(`${COLLAPSED_SCOPE}:${template.id}`),
+    sections,
+    resetSettings: form.resetPaths,
+    collapsedSections,
     media,
     picker,
     presets,
     music,
     videoSources: videoRanges.sources,
+    settingsImages,
     slotItems: useSlotItemViews({
       template,
       schema: form.schema,
@@ -229,6 +261,8 @@ export const useComposeScreen = (
     showItem,
     textLayers,
     textStage,
+    previewTargets,
+    settingsJump: useSettingsJump(collapsedSections),
     playerUnavailable: player.unavailable,
     preview: preview.input,
     summary: preview.summary,

@@ -57,6 +57,12 @@ export const videoGradeField = () =>
         VideoGradeKey,
         ReturnType<typeof slider>
       >),
+      sharpen: z.number().min(0).max(100).default(0).meta({
+        title: 'Sharpen',
+        widget: 'slider',
+        step: 1,
+        hint: "Crisper detail (skin, hair, fabric) that survives Instagram's re-encoding better. 0 = off; 20-40 is usually enough.",
+      }),
       wheels: z
         .object({
           shadows: wheel('Shadows'),
@@ -80,11 +86,14 @@ export const effectiveGrade = (grade: VideoGrade): Readonly<Record<VideoGradeKey
   ) as Record<VideoGradeKey, number>;
 };
 
-/** Nothing to do: the clip is shown as it is (no filter at all). */
-export const isNeutralGrade = (grade: VideoGrade): boolean => {
+/** No colour change (sharpening aside). */
+export const isNeutralColor = (grade: VideoGrade): boolean => {
   const values = effectiveGrade(grade);
   return (
     VIDEO_GRADE_KEYS.every((key) => values[key] === 0) &&
     COLOR_WHEEL_ZONES.every((zone) => grade.wheels[zone].amount === 0)
   );
 };
+
+/** Nothing to do: the clip is shown as it is (no filter at all). */
+export const isNeutralGrade = (grade: VideoGrade): boolean => isNeutralColor(grade) && grade.sharpen === 0;

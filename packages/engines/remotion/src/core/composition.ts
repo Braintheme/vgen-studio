@@ -27,6 +27,7 @@ export const ResolvedAssetsSchema = z.object({
   media: z.record(z.string(), z.union([ResolvedItemSchema, z.array(ResolvedItemSchema), z.null()])),
   music: ResolvedAudioSchema.nullable(),
   sounds: z.record(z.string(), ResolvedAudioSchema).optional(),
+  images: z.record(z.string(), ResolvedImageSchema).optional(),
 });
 
 /** Resolved assets as validated by the composition schema (structurally `ResolvedAssets`). */

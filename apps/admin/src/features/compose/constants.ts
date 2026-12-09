@@ -80,3 +80,6 @@ export const KIND_FILTER_OPTIONS: readonly { readonly value: PickerKindFilter; r
   { value: 'image', label: 'Photos' },
   { value: 'video', label: 'Videos' },
 ];
+
+/** Slot keys of the media dialog opened for a settings field (`image-asset`): `field:<path>`. */
+export const FIELD_SLOT_PREFIX = 'field:';

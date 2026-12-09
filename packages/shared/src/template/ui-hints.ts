@@ -26,6 +26,8 @@ export interface UiFieldGroup {
   readonly collapsed?: boolean;
   /** Hidden (its fields have no effect) unless the condition holds, e.g. another finale. */
   readonly visibleWhen?: UiVisibleWhen;
+  /** The group's header gets a "Reset" button: its fields back to the template defaults. */
+  readonly resettable?: boolean;
 }
 
 export type UiSlotAction = {

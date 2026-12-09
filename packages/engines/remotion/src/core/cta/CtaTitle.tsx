@@ -1,12 +1,10 @@
 import type React from 'react';
-import { fitFontSize, fontFamily } from '../../core/fonts.js';
-import type { Layout } from '../../core/layout.js';
-import { clamp01, cubicBezier, ease } from '../../core/motion.js';
-import { placeAt, SUBPIXEL_TEXT_TRANSFORM } from '../../core/placement.js';
-import { SlicedText } from '../../core/typography/SlicedText.js';
-import type { PresetFlipProps } from './manifest.js';
-
-type Params = PresetFlipProps['params'];
+import { fitFontSize, fontFamily } from '../fonts.js';
+import type { Layout } from '../layout.js';
+import { clamp01, cubicBezier, ease } from '../motion.js';
+import { placeAt, SUBPIXEL_TEXT_TRANSFORM } from '../placement.js';
+import { SlicedText } from '../typography/SlicedText.js';
+import type { CtaStyle } from './fields.js';
 
 /** Design sizes at 1080 px on the short side (references/4, League Gothic: caps ~70 px and ~165 px). */
 const LEAD_PX = 94;
@@ -30,14 +28,30 @@ export interface CtaTitleProps {
   readonly word: string | null;
   /** Linear 0..1 entrance (1 = in place). */
   readonly enter: number;
-  readonly params: Pick<
-    Params,
-    'ctaTopColor' | 'ctaBottomColor' | 'ctaLeadColor' | 'ctaSize' | 'ctaGrain' | 'ctaShadow' | 'ctaEntrance'
-  >;
+  readonly params: CtaStyle;
+  /**
+   * Top of the block, output pixels (e.g. under a card). Default: references/4's place, kept
+   * above the bottom safe area.
+   */
+  readonly top?: number;
 }
 
+/** Height of the block for a lead and a word, output pixels (to place it, e.g. under a card). */
+export const ctaBlockHeight = (
+  layout: Layout,
+  lead: string | null,
+  word: string | null,
+  size: number,
+): number => {
+  const u = layout.unit * size;
+  const maxWidth = layout.width - layout.safe.left - layout.safe.right;
+  const leadSize = lead ? fitFontSize(lead, 'league-gothic', maxWidth, LEAD_PX * u) : 0;
+  const wordSize = word ? fitFontSize(word, 'league-gothic', maxWidth, WORD_PX * u) : 0;
+  return leadSize + wordSize * 0.9;
+};
+
 /** "COMMENT" over a big two-tone sliced "PRESET" (references/4's call to action). */
-export const CtaTitle: React.FC<CtaTitleProps> = ({ layout, lead, word, enter, params }) => {
+export const CtaTitle: React.FC<CtaTitleProps> = ({ layout, lead, word, enter, params, top: topAt }) => {
   if (!lead && !word) return null;
   const u = layout.unit * params.ctaSize;
   const maxWidth = layout.width - layout.safe.left - layout.safe.right;
@@ -45,7 +59,7 @@ export const CtaTitle: React.FC<CtaTitleProps> = ({ layout, lead, word, enter, p
   const leadSize = lead ? fitFontSize(lead, 'league-gothic', maxWidth, LEAD_PX * u) : 0;
   const wordSize = word ? fitFontSize(word, 'league-gothic', maxWidth, WORD_PX * u) : 0;
   const blockHeight = leadSize + wordSize * 0.9;
-  const top = Math.min(layout.height * TOP, layout.height - layout.safe.bottom - blockHeight);
+  const top = topAt ?? Math.min(layout.height * TOP, layout.height - layout.safe.bottom - blockHeight);
 
   const t = clamp01(enter);
   const slice = params.ctaEntrance === 'slice' ? 1 - ease.outCubic(t) : 0;
