@@ -79,7 +79,7 @@ export const SceneRenderer: React.FC<SceneRendererProps> = (props) => {
             key={key}
             style={{
               ...placeAt(node.x - node.size / 2, node.y - node.size / 2, {
-                transform: `scale(${node.scale.toFixed(3)})`,
+                transform: `scale(${node.scale.toFixed(3)})${node.vertical ? ' rotate(90deg)' : ''}`,
               }),
               width: node.size,
               height: node.size,
@@ -88,7 +88,10 @@ export const SceneRenderer: React.FC<SceneRendererProps> = (props) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: `0 ${node.size * 0.1}px ${node.size * 0.45}px rgba(0,0,0,0.35)`,
+              // Turned with the handle, so the shadow offset turns back.
+              boxShadow: node.vertical
+                ? `${node.size * 0.1}px 0 ${node.size * 0.45}px rgba(0,0,0,0.35)`
+                : `0 ${node.size * 0.1}px ${node.size * 0.45}px rgba(0,0,0,0.35)`,
             }}
           >
             <Chevron direction="left" size={node.size * 0.33} />

@@ -18,11 +18,13 @@ defineProps<{
 
 /**
  * Widget registry: one component per generic field kind (custom ones come from slots).
- * `columns` and `popover` lay out other fields and render them through this component (below).
+ * `columns`, `popover` and selects (their side settings) hold other fields and render them through
+ * this component (below).
  */
-const FIELD_COMPONENTS: Record<Exclude<GenericFieldSpec['kind'], 'columns' | 'popover'>, Component> = {
-  select: ChoiceSelectField,
-  font: ChoiceSelectField,
+const FIELD_COMPONENTS: Record<
+  Exclude<GenericFieldSpec['kind'], 'columns' | 'popover' | 'select' | 'font'>,
+  Component
+> = {
   segmented: SegmentedField,
   switch: SwitchField,
   slider: SliderField,
@@ -44,5 +46,10 @@ const FIELD_COMPONENTS: Record<Exclude<GenericFieldSpec['kind'], 'columns' | 'po
       <SchemaField v-if="cell.kind !== 'custom'" :field="cell" />
     </template>
   </PopoverField>
+  <ChoiceSelectField v-else-if="field.kind === 'select' || field.kind === 'font'" :field="field">
+    <template #cell="{ field: cell }">
+      <SchemaField v-if="cell.kind !== 'custom'" :field="cell" />
+    </template>
+  </ChoiceSelectField>
   <component :is="FIELD_COMPONENTS[field.kind]" v-else :field="field" />
 </template>

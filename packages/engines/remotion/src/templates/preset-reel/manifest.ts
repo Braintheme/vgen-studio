@@ -24,7 +24,13 @@ import { photoAdjustmentsField } from '../../core/photo-adjust/schema.js';
 import { backgroundField } from '../../core/backgrounds/registry.js';
 import { alignBeforeAfter } from '../../core/pairs/align-pair.js';
 import { checkBeforeAfterMedia } from '../../core/pairs/pair-checks.js';
-import { REVEAL_EFFECTS, revealEffectField, type RevealEffectId } from '../../core/reveals/registry.js';
+import {
+  REVEAL_EFFECTS,
+  revealEffectField,
+  SLIDING_REVEALS,
+  type RevealEffectId,
+} from '../../core/reveals/registry.js';
+import { slideDirectionField } from '../../core/scene/direction.js';
 import { TITLE_STYLE_LABELS, TITLE_STYLES, titleLayoutFields } from '../../core/styled-title/fields.js';
 import {
   instagramTitleFields,
@@ -36,7 +42,7 @@ import { videoFramingField } from '../../core/video-framing/framing.js';
 import { videoGradeField } from '../../core/video-grade/schema.js';
 import { ctaStyleFields } from '../../core/cta/fields.js';
 import { alignPairsInList } from '../../core/pairs/align-pair.js';
-import { PHOTO_SETS, reelTimeline, type PhotoSet, type ReelTimeline } from './timeline.js';
+import { PHOTO_FADE_SEC, PHOTO_SETS, reelTimeline, type PhotoSet, type ReelTimeline } from './timeline.js';
 
 export const TITLE_SIZES = ['s', 'm', 'l'] as const;
 export const TITLE_ANIMATIONS = ['rise', 'none', 'pop'] as const;
@@ -44,6 +50,19 @@ export const FINALES = ['card', 'palette'] as const;
 
 /** Transitions that suit a zoom between sections. */
 const SEAM_OPTIONS = ['punch-zoom', 'zoom-through', 'fade', 'soft-focus', 'none'] as const;
+
+/** Photo changes inside the card. Pinned: effects added to the registry later are opt-in. */
+const CHANGES = [
+  'cut',
+  'crossfade',
+  'diagonal-wipe',
+  'circle-reveal',
+  'blinds',
+  'split-sweep',
+  'split-slider',
+  'slide-over',
+  'line-wipe',
+] as const;
 
 const slider = (title: string, min: number, max: number, value: number, step: number, unit?: string) =>
   z
@@ -61,7 +80,7 @@ const slider = (title: string, min: number, max: number, value: number, step: nu
 export const presetReelTemplate = defineTemplate({
   id: 'preset-reel',
   engine: 'remotion',
-  version: '1.14.0',
+  version: '1.15.0',
   name: 'Preset Reel',
   // Gallery card (admin static file; regenerate from fixture renders when the look changes).
   thumbnailUrl: '/template-previews/preset-reel.jpg',
@@ -282,9 +301,24 @@ export const presetReelTemplate = defineTemplate({
         title: 'Photos',
         widget: 'segmented',
         optionLabels: { pair: 'One pair', pairs: 'Pairs from a list', photos: 'Photos from a list' },
-        hint: 'Pairs: each pair is revealed in turn, with a cut between pairs. Photos: edited photos only, crossfading. The palette finale uses the first pair.',
+        hint: 'Pairs: each pair is revealed in turn, with a cut between pairs. Photos: edited photos only, one after another. The palette finale uses the first pair.',
       }),
-    photoSec: slider('Each photo shows for', 0.4, 4, 1.2, 0.05, 's'),
+    photoSec: slider('Each photo shows for', 0.1, 4, 1.2, 0.05, 's'),
+    photoTransition: revealEffectField({
+      title: 'Transition between photos',
+      allowed: CHANGES,
+      default: 'crossfade',
+    }),
+    // For both transitions: only one of them is in use at a time (`photoSet`).
+    slideDirection: slideDirectionField(),
+    changeSpeed: slider('Transition speed', 0.5, 4, 1, 0.1, '×'),
+    cardZoom: z.number().min(0).max(20).default(8).meta({
+      title: 'Zoom on each photo',
+      widget: 'slider',
+      step: 1,
+      unit: '%',
+      hint: 'Each photo starts this much larger and settles to its size. 0 = the photo stays still.',
+    }),
     cardSize: slider('Card size', 0.5, 1, 1, 0.01, '×'),
     cardBorder: z.number().min(0).max(3).default(1).meta({
       title: 'Card border',
@@ -309,14 +343,13 @@ export const presetReelTemplate = defineTemplate({
         afterHoldSec: slider('After photo holds', HOLD_SEC.minOutro, 6, 2.3, 0.1, 's'),
       })
       .prefault({}),
-    // Pinned to the effects it shipped with: effects added to the registry later are opt-in.
     revealEffect: revealEffectField({
       title: 'Before / after transition',
-      allowed: ['diagonal-wipe', 'circle-reveal', 'blinds', 'split-slider', 'slide-over', 'line-wipe'],
+      allowed: CHANGES,
       default: 'line-wipe',
     }),
-    beforeHoldSec: slider('Before shows for', 0.4, 3, 0.8, 0.1, 's'),
-    afterHoldSec: slider('After shows for', 0.5, 5, 1.5, 0.1, 's'),
+    beforeHoldSec: slider('Before shows for', 0.1, 3, 0.8, 0.05, 's'),
+    afterHoldSec: slider('After shows for', 0.1, 5, 1.5, 0.05, 's'),
     backdropDim: slider('Card background dim', 0, 0.9, 0.55, 0.05),
     toSettings: seamTransitionField({
       title: 'Clip → settings',
@@ -426,10 +459,34 @@ export const presetReelTemplate = defineTemplate({
           'texts.cardExposure',
           'texts.cardFooter',
           'params.photoSec',
-          'params.revealEffect',
+          'params.photoTransition',
           'params.beforeHoldSec',
           'params.afterHoldSec',
+          'params.revealEffect',
+          'params.changeSpeed',
+          'params.cardZoom',
           'params.backdropDim',
+        ],
+        fieldsWhen: {
+          'params.photoSec': { field: 'params.photoSet', equals: ['photos'] },
+          'params.photoTransition': { field: 'params.photoSet', equals: ['photos'] },
+          'params.beforeHoldSec': { field: 'params.photoSet', equals: ['pair', 'pairs'] },
+          'params.afterHoldSec': { field: 'params.photoSet', equals: ['pair', 'pairs'] },
+          'params.revealEffect': { field: 'params.photoSet', equals: ['pair', 'pairs'] },
+        },
+        sideSettings: [
+          {
+            field: 'params.photoTransition',
+            label: 'Slider',
+            fields: ['params.slideDirection'],
+            visibleWhen: { field: 'params.photoTransition', equals: SLIDING_REVEALS },
+          },
+          {
+            field: 'params.revealEffect',
+            label: 'Slider',
+            fields: ['params.slideDirection'],
+            visibleWhen: { field: 'params.revealEffect', equals: SLIDING_REVEALS },
+          },
         ],
         popovers: [
           {
@@ -518,6 +575,8 @@ interface TimelineProps {
     readonly finale: (typeof FINALES)[number];
     readonly photoSet: PhotoSet;
     readonly photoSec: number;
+    readonly photoTransition: RevealEffectId;
+    readonly changeSpeed: number;
     readonly palette: {
       readonly introHoldSec: number;
       readonly processSpeed: number;
@@ -553,7 +612,7 @@ export function timelineOf(props: TimelineProps): ReelTimeline {
     screenSec: params.screenSec,
     showSettings: params.showSettings,
     beforeHoldSec: params.beforeHoldSec,
-    revealSec: REVEAL_EFFECTS.get(params.revealEffect).durationSec,
+    revealSec: REVEAL_EFFECTS.get(params.revealEffect).durationSec / params.changeSpeed,
     afterHoldSec: params.afterHoldSec,
     punchInAtSec: params.punchIn.enabled ? params.punchIn.atSec : null,
     shutterBeforeSec: params.shutterBeforeSec,
@@ -561,5 +620,10 @@ export function timelineOf(props: TimelineProps): ReelTimeline {
     photoSet: params.photoSet,
     items: params.photoSet === 'pairs' ? Math.floor(listed / 2) : listed,
     photoSec: params.photoSec,
+    // The crossfade between photos keeps the length it shipped with, not the effect's own.
+    photoFadeSec:
+      (params.photoTransition === 'crossfade'
+        ? PHOTO_FADE_SEC
+        : REVEAL_EFFECTS.get(params.photoTransition).durationSec) / params.changeSpeed,
   });
 }

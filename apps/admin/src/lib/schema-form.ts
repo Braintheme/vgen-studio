@@ -1,7 +1,7 @@
 // Pure JSON Schema -> form description. Turns the props JSON Schema of a template
 // (with vgen field metadata: title, widget, optionLabels, unit, step) into typed field
 // specs that the schema-form components render. No Vue here: fully unit-testable.
-import { ALL_FONTS, type UiVisibleWhen } from '@vgen/shared';
+import { ALL_FONTS, type UiSideSettings, type UiVisibleWhen } from '@vgen/shared';
 import { valueAtPath } from './utils';
 
 export interface FieldOption {
@@ -22,7 +22,15 @@ interface FieldBase {
 type ChoiceField<K extends string> = FieldBase & {
   readonly kind: K;
   readonly options: readonly FieldOption[];
+  /** Settings of the choice itself, behind a button beside the control (selects only). */
+  readonly side?: SideSettingsSpec;
 };
+
+export interface SideSettingsSpec {
+  readonly label: string;
+  readonly fields: readonly FieldSpec[];
+  readonly visibleWhen?: UiVisibleWhen;
+}
 
 export type FieldSpec =
   | ChoiceField<'select'>
@@ -84,10 +92,14 @@ export interface SectionLayout {
   readonly title: string;
   /** Field or object paths; objects expand into all their (visible) fields. */
   readonly paths: readonly string[];
+  /** Settings shown beside a select of the section (see `UiSideSettings`). */
+  readonly sideSettings?: readonly UiSideSettings[];
   /** Compact rows over the given fields, after `paths` (each opens its fields in a popover). */
   readonly popovers?: readonly SectionPopover[];
   /** Shown only while another field holds one of the values (see `visibleSections`). */
   readonly visibleWhen?: UiVisibleWhen;
+  /** Fields shown only while their condition holds, by path. */
+  readonly fieldsWhen?: Readonly<Record<string, UiVisibleWhen>>;
   /** A "Reset" button puts the section's settings back to their defaults. */
   readonly resettable?: boolean;
 }
@@ -103,6 +115,7 @@ export interface FormSectionSpec {
   readonly title: string;
   readonly fields: readonly FieldSpec[];
   readonly visibleWhen?: UiVisibleWhen;
+  readonly fieldsWhen?: Readonly<Record<string, UiVisibleWhen>>;
   /** Settings paths a "Reset" button puts back to their defaults (resettable sections only). */
   readonly resetPaths?: readonly string[];
 }
@@ -363,16 +376,32 @@ export const buildFormSections = (
       const node = nodeAt(schema, path);
       return node ? expand(node, path, hidden) : [];
     });
+  const withSide = (section: SectionLayout, field: FieldSpec): FieldSpec => {
+    const side = section.sideSettings?.find((candidate) => candidate.field === field.path);
+    if (!side || field.kind !== 'select') return field;
+    const fields = fieldsAt(side.fields).filter(inPopover);
+    if (fields.length === 0) return field;
+    return {
+      ...field,
+      side: { label: side.label, fields, ...(side.visibleWhen ? { visibleWhen: side.visibleWhen } : {}) },
+    };
+  };
   return layout
     .map((section) => ({
       id: section.id,
       title: section.title,
       ...(section.visibleWhen ? { visibleWhen: section.visibleWhen } : {}),
+      ...(section.fieldsWhen ? { fieldsWhen: section.fieldsWhen } : {}),
       ...(section.resettable
-        ? { resetPaths: [...section.paths, ...(section.popovers ?? []).flatMap((popover) => popover.fields)] }
+        ? {
+            resetPaths: [
+              ...section.paths,
+              ...[...(section.sideSettings ?? []), ...(section.popovers ?? [])].flatMap((row) => row.fields),
+            ],
+          }
         : {}),
       fields: [
-        ...fieldsAt(section.paths),
+        ...fieldsAt(section.paths).map((field) => withSide(section, field)),
         ...(section.popovers ?? []).flatMap((popover): FieldSpec[] => {
           const fields = fieldsAt(popover.fields).filter(inPopover);
           return fields.length > 0
@@ -384,14 +413,29 @@ export const buildFormSections = (
     .filter((section) => section.fields.length > 0);
 };
 
-/** The sections to show for the current values (conditional groups follow their field). */
+const holds = (when: UiVisibleWhen | undefined, values: unknown): boolean => {
+  if (!when) return true;
+  const value = valueAtPath(values, when.field);
+  return when.equals.some((expected) => expected === value);
+};
+
+/** Drops a select's side settings while their condition does not hold. */
+const withoutIdleSide = (field: FieldSpec, values: unknown): FieldSpec => {
+  if (field.kind !== 'select' || !field.side || holds(field.side.visibleWhen, values)) return field;
+  const { side: _idle, ...rest } = field;
+  return rest;
+};
+
+/** The sections (and their fields) to show for the current values: conditional ones follow their field. */
 export const visibleSections = (sections: readonly FormSectionSpec[], values: unknown): FormSectionSpec[] =>
-  sections.filter((section) => {
-    const when = section.visibleWhen;
-    if (!when) return true;
-    const value = valueAtPath(values, when.field);
-    return when.equals.some((expected) => expected === value);
-  });
+  sections
+    .filter((section) => holds(section.visibleWhen, values))
+    .map((section) => ({
+      ...section,
+      fields: section.fields
+        .filter((field) => holds(section.fieldsWhen?.[field.path], values))
+        .map((field) => withoutIdleSide(field, values)),
+    }));
 
 export interface FieldsSummary {
   /** e.g. `Montserrat · 900 · 110 px`, or `Off` when the group's first switch is off. */
@@ -424,4 +468,6 @@ export const summarizeFields = (fields: readonly FieldSpec[], values: unknown): 
 
 /** The settings paths a form row stands for: its own, or those of the fields in its popover. */
 export const formFieldPaths = (field: FieldSpec): readonly string[] =>
-  field.kind === 'popover' ? field.fields.flatMap(formFieldPaths) : [field.path];
+  field.kind === 'popover'
+    ? field.fields.flatMap(formFieldPaths)
+    : [field.path, ...(field.kind === 'select' ? (field.side?.fields ?? []).flatMap(formFieldPaths) : [])];

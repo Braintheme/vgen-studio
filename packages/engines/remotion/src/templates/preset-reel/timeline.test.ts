@@ -113,6 +113,28 @@ describe('card items', () => {
     expect(t.photoFadeFrames).toBe(21);
   });
 
+  it('cuts between photos, and between before and after, when asked', () => {
+    const photos = reelTimeline({
+      ...reference,
+      fps: 30,
+      photoSet: 'photos',
+      items: 4,
+      photoSec: 0.1,
+      photoFadeSec: 0,
+    });
+    expect(photos.card.to - photos.card.from).toBe(4 * 3);
+    expect(photos.photoFadeFrames).toBe(0);
+    const pair = reelTimeline({
+      ...reference,
+      fps: 30,
+      beforeHoldSec: 0.1,
+      revealSec: 0,
+      afterHoldSec: 0.1,
+    });
+    expect(pair.card.to - pair.card.from).toBe(6);
+    expect(pair.reveal).toEqual({ from: pair.card.from + 3, duration: 0 });
+  });
+
   it('has no items with the palette finale', () => {
     expect(reelTimeline({ ...reference, finaleSec: 5 }).items).toEqual([]);
   });

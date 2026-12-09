@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { computeLayout } from '../layout.js';
 import type { SceneNode } from '../scene/spec.js';
-import { REVEAL_EFFECTS, revealEffectField } from './registry.js';
+import { SLIDE_DIRECTIONS } from '../scene/direction.js';
+import { REVEAL_EFFECTS, revealEffectField, SLIDING_REVEALS } from './registry.js';
 
 const input = (progress: number, format: [number, number] = [1080, 1920]) => ({
   progress,
@@ -44,6 +45,17 @@ describe('reveal effect registry', () => {
     }
     expect(photos(effect.render(input(0)))).toContain('before');
     expect(photos(effect.render(input(1)))).toContain('after');
+  });
+});
+
+describe('sliding reveals', () => {
+  it.each(SLIDING_REVEALS)('%s goes every way, to the left by default', (id) => {
+    const effect = REVEAL_EFFECTS.get(id);
+    const frames = SLIDE_DIRECTIONS.map((direction) =>
+      JSON.stringify(effect.render({ ...input(0.3), direction })),
+    );
+    expect(new Set(frames).size).toBe(SLIDE_DIRECTIONS.length);
+    expect(frames[0]).toBe(JSON.stringify(effect.render(input(0.3))));
   });
 });
 

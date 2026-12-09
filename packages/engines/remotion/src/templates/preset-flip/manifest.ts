@@ -159,7 +159,20 @@ export const presetFlipTemplate = defineTemplate({
     ...instagramTitleFields(),
 
     // Photos
-    revealEffect: revealEffectField({ title: 'Photo change', default: 'crossfade' }),
+    // Pinned to the effects it shipped with: effects added to the registry later are opt-in.
+    revealEffect: revealEffectField({
+      title: 'Photo change',
+      allowed: [
+        'diagonal-wipe',
+        'circle-reveal',
+        'blinds',
+        'split-slider',
+        'slide-over',
+        'line-wipe',
+        'crossfade',
+      ],
+      default: 'crossfade',
+    }),
     changeSpeed: slider('Change speed', 0.5, 2, 1, 0.05, '×'),
     beforeHoldSec: slider('Before photo shows for', 0.3, 4, DEFAULTS.beforeHoldSec, 0.01, 's'),
     presetSec: slider('Time per preset', 0.4, 3, DEFAULTS.presetSec, 0.01, 's'),

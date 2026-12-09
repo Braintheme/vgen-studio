@@ -27,6 +27,8 @@ export type SceneNode =
   /** The round split-compare handle with two chevrons, centered at (x, y). */
   | {
       readonly kind: 'handle';
+      /** Chevrons point up and down (a divider that moves vertically). */
+      readonly vertical?: boolean;
       readonly x: number;
       readonly y: number;
       readonly size: number;

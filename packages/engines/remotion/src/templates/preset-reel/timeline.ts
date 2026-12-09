@@ -31,7 +31,7 @@ export interface ReelTimelineInput {
   /** False drops the settings section: the clip goes straight into the finale. */
   readonly showSettings?: boolean;
   readonly beforeHoldSec: number;
-  /** Natural length of the chosen reveal effect. */
+  /** Length of the before/after reveal; 0 = a cut. */
   readonly revealSec: number;
   readonly afterHoldSec: number;
   /** Punch-in moment, seconds into the clip, or null. */
@@ -42,13 +42,15 @@ export interface ReelTimelineInput {
   readonly finaleSec?: number | null;
   /**
    * What the card shows: one before/after pair (the default), several pairs one after another
-   * (each with its reveal, hard cuts between pairs), or edited photos only (crossfading).
+   * (each with its reveal, hard cuts between pairs), or edited photos only.
    */
   readonly photoSet?: PhotoSet;
   /** Pairs or photos in the list (list modes). */
   readonly items?: number;
   /** How long each photo shows (`photos`). */
   readonly photoSec?: number;
+  /** Length of the change between photos (`photos`); 0 = a cut. Default: `PHOTO_FADE_SEC`. */
+  readonly photoFadeSec?: number;
 }
 
 export const PHOTO_SETS = ['pair', 'pairs', 'photos'] as const;
@@ -80,7 +82,7 @@ export interface ReelTimeline {
   readonly reveal: { readonly from: number; readonly duration: number };
   /** The card's items in order (one for a single pair; empty for the palette finale). */
   readonly items: readonly CardItem[];
-  /** Crossfade between photos (`photos`), frames. */
+  /** The change between photos (`photos`), frames; 0 = a cut. */
   readonly photoFadeFrames: number;
   /** Start of the shutter sound. */
   readonly shutterAt: number;
@@ -101,6 +103,8 @@ export const PHOTO_FADE_SEC = 0.35;
 
 export const reelTimeline = (input: ReelTimelineInput): ReelTimeline => {
   const frames = (sec: number): number => Math.round(sec * input.fps);
+  /** A chosen length in frames: at least one, or none at all for 0. */
+  const lengthOf = (sec: number): number => (sec <= 0 ? 0 : Math.max(1, frames(sec)));
   const seamFrames = frames(TIMING.seam);
   const clipFrames = Math.max(1, frames(input.clipSec));
   const screens = Math.max(1, input.screens);
@@ -109,7 +113,7 @@ export const reelTimeline = (input: ReelTimelineInput): ReelTimeline => {
   const settingsFrames = input.showSettings === false ? 0 : screens * screenFrames;
   const settings = { from: clip.to, to: clip.to + settingsFrames };
   const before = frames(input.beforeHoldSec);
-  const revealFrames = Math.max(1, frames(input.revealSec));
+  const revealFrames = lengthOf(input.revealSec);
   const finale = input.finaleSec ?? null;
   const photoSet = input.photoSet ?? 'pair';
   const count = photoSet === 'pair' ? 1 : Math.max(1, input.items ?? 1);
@@ -154,7 +158,7 @@ export const reelTimeline = (input: ReelTimelineInput): ReelTimeline => {
     titleExit: punchIn ? punchIn.from : null,
     reveal,
     items,
-    photoFadeFrames: Math.min(Math.round(itemFrames / 2), frames(PHOTO_FADE_SEC)),
+    photoFadeFrames: Math.min(Math.round(itemFrames / 2), lengthOf(input.photoFadeSec ?? PHOTO_FADE_SEC)),
     // Click, then the zoom out of the clip (the seam starts half a seam before the cut).
     shutterAt: Math.max(0, clip.to - Math.round(seamFrames / 2) - frames(input.shutterBeforeSec)),
     swooshAt: Math.max(card.from, reveal.from - SWOOSH_LEAD_FRAMES),

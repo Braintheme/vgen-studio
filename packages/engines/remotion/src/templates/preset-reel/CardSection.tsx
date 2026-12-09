@@ -12,7 +12,7 @@ import { BlurredBackdrop } from '../../core/primitives/BlurredBackdrop.js';
 import { InstantCard, instantCardGeometry } from '../../core/primitives/InstantCard.js';
 import type { Camera } from '../../core/primitives/camera.js';
 import { PhotoPlane } from '../../core/primitives/PhotoPlane.js';
-import { REVEAL_EFFECTS } from '../../core/reveals/registry.js';
+import { REVEAL_EFFECTS, type RevealEffectId } from '../../core/reveals/registry.js';
 import { SceneRenderer } from '../../core/scene/SceneRenderer.js';
 import { CardCaption, captionDepth } from './CardCaption.js';
 import type { PresetReelProps } from './manifest.js';
@@ -21,8 +21,6 @@ import { cardItemAt, TIMING, type ReelTimeline } from './timeline.js';
 /** Card width relative to the frame width at most (references/2: 880 px of 1080). */
 const CARD_MAX_WIDTH = 0.815;
 const CARD_COLOR = '#f7f7f5';
-/** The photo settles inside the window after the cut. */
-const SETTLE_FROM = 1.08;
 /** Call to action (references/7): gap under the card, question size, gap under the question (1080 px). */
 const CTA_GAP_PX = 44;
 const QUESTION_PX = 34;
@@ -153,18 +151,33 @@ export const CardSection: React.FC<CardSectionProps> = ({
   const item = timeline.items[index];
   const itemFrom = item ? local(item.from) : 0;
   const revealFrom = item?.reveal === null || item === undefined ? null : local(item.reveal);
-  const revealProgress = revealFrom === null ? 1 : progress(frame, revealFrom, timeline.reveal.duration);
-  // Photos crossfade in (all but the first); pairs cut.
-  const fadeIn =
-    revealFrom === null && index > 0
-      ? clamp01((frame - itemFrom) / Math.max(1, timeline.photoFadeFrames))
+  // Photos change by the chosen transition (all but the first); pairs cut.
+  const change =
+    revealFrom === null && index > 0 && timeline.photoFadeFrames > 0
+      ? clamp01((frame - itemFrom) / timeline.photoFadeFrames)
       : 1;
-  const current = photos[index] ?? photos[0];
-  const previous = fadeIn < 1 ? photos[index - 1] : undefined;
+  const outgoing = change < 1 ? photos[index - 1] : undefined;
+  // A crossfade dissolves the whole item over the previous one; a wipe reveals it inside the card.
+  const crossfading = params.photoTransition === 'crossfade';
+  const fadeIn = crossfading ? change : 1;
+  const previous = crossfading ? outgoing : undefined;
+  const wiped = crossfading ? undefined : outgoing;
+  const shown = photos[index] ?? photos[0];
+  const current = shown && wiped ? { before: wiped.after, after: shown.after } : shown;
+  const revealProgress =
+    revealFrom === null
+      ? change
+      : timeline.reveal.duration > 0
+        ? progress(frame, revealFrom, timeline.reveal.duration)
+        : Number(frame >= revealFrom);
 
   // Each photo settles from its own start: the one fading out keeps its own motion (no jump).
   const settleCamera = (from: number): Camera => ({
-    scale: mix(SETTLE_FROM, 1, progress(frame - from, 0, Math.round(TIMING.cardSettle * fps), ease.outCubic)),
+    scale: mix(
+      1 + params.cardZoom / 100,
+      1,
+      progress(frame - from, 0, Math.round(TIMING.cardSettle * fps), ease.outCubic),
+    ),
     x: 0,
     y: 0,
     rotate: 0,
@@ -189,7 +202,9 @@ export const CardSection: React.FC<CardSectionProps> = ({
             card={card}
             x={x}
             y={y}
+            effect={revealFrom === null ? params.photoTransition : params.revealEffect}
             camera={camera}
+            beforeCamera={wiped ? previousCamera : camera}
             previousCamera={previousCamera}
             caption={caption}
             previous={previous}
@@ -258,7 +273,11 @@ interface CardItemProps {
   readonly card: ReturnType<typeof instantCardGeometry>;
   readonly x: number;
   readonly y: number;
+  /** The change from `photos.before` to `photos.after`. */
+  readonly effect: RevealEffectId;
   readonly camera: Camera;
+  /** The before photo's camera: its own when it is the previous photo being wiped away. */
+  readonly beforeCamera: Camera;
   /** The camera of `previous` (it settles from its own start). */
   readonly previousCamera: Camera;
   readonly caption: {
@@ -283,7 +302,9 @@ const CardItem: React.FC<CardItemProps> = ({
   card,
   x,
   y,
+  effect,
   camera,
+  beforeCamera,
   previousCamera,
   caption,
   previous,
@@ -295,15 +316,15 @@ const CardItem: React.FC<CardItemProps> = ({
   // The photo fading out keeps its adjustments (photos are edited photos: the after ones).
   const previousAfter = useAdjusted(previous?.after ?? photos.after, adjust?.after ?? null);
   const single = photos.before === photos.after;
-  const effect = REVEAL_EFFECTS.get(params.revealEffect);
   const windowLayout = computeLayout(card.window.width, card.window.height);
-  const nodes = effect.render({
+  const nodes = REVEAL_EFFECTS.get(effect).render({
     progress: single ? 1 : revealProgress,
     layout: windowLayout,
     accent: style.colors.accent,
     beforeLabel: null,
     afterLabel: null,
     seed: props.seed,
+    direction: params.slideDirection,
   });
   const afterBackdrop = single ? 1 : ease.inOutSine(revealProgress);
   const brightness = 1 - params.backdropDim;
@@ -345,7 +366,7 @@ const CardItem: React.FC<CardItemProps> = ({
             <div style={{ position: 'absolute', inset: 0, opacity: fadeIn }}>
               <SceneRenderer
                 nodes={nodes}
-                renderBefore={() => photo(before)}
+                renderBefore={() => photo(before, beforeCamera)}
                 renderAfter={() => photo(after)}
                 layout={windowLayout}
                 labelFont={fontFamily(style.fonts.heading)}
