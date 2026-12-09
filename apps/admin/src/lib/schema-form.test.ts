@@ -262,6 +262,48 @@ describe('visibleSections', () => {
     ]);
     expect(visibleSections(sections, {}).map((s) => s.id)).toEqual(['always']);
   });
+
+  it('puts settings beside a select while their condition holds', () => {
+    const [section] = buildFormSections(schema, [
+      {
+        id: 'mixed',
+        title: 'Mixed',
+        paths: ['params.effect'],
+        sideSettings: [
+          {
+            field: 'params.effect',
+            label: 'B settings',
+            fields: ['params.strength'],
+            visibleWhen: { field: 'params.effect', equals: ['b'] },
+          },
+        ],
+      },
+    ]);
+    const select = section?.fields[0];
+    if (!section || select?.kind !== 'select')
+      throw new Error(`Expected a select, got ${String(select?.kind)}`);
+    const side = (value: string) => {
+      const field = visibleSections([section], { params: { effect: value } })[0]?.fields[0];
+      return field?.kind === 'select' ? field.side?.fields.map((child) => child.path) : undefined;
+    };
+    expect(side('a')).toBeUndefined();
+    expect(side('b')).toEqual(['params.strength']);
+  });
+
+  it('hides single fields of a group by their own conditions', () => {
+    const [section] = buildFormSections(schema, [
+      {
+        id: 'mixed',
+        title: 'Mixed',
+        paths: ['params.mode', 'params.strength'],
+        fieldsWhen: { 'params.strength': { field: 'params.mode', equals: ['y'] } },
+      },
+    ]);
+    const paths = (mode: string) =>
+      visibleSections(section ? [section] : [], { params: { mode } })[0]?.fields.map((field) => field.path);
+    expect(paths('x')).toEqual(['params.mode']);
+    expect(paths('y')).toEqual(['params.mode', 'params.strength']);
+  });
 });
 
 describe('popover', () => {

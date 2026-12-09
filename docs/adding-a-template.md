@@ -56,6 +56,10 @@ Rules that keep everything else automatic:
 
 - `ui.groups` may carry `visibleWhen: { field, equals }`: the group shows only while that field
   holds one of the values (e.g. the options of the chosen finale in `preset-reel`).
+- `fieldsWhen: { 'params.a': { field, equals } }` on a group hides single fields of its `fields` the
+  same way (e.g. `preset-reel`'s card shows the reveal settings only for before/after pairs).
+- `sideSettings: [{ field, label, fields, visibleWhen }]` on a group puts a settings button beside a
+  select, on the same line (e.g. the direction of the chosen slider in `preset-reel`).
 - Compact groups: an object with `.meta({ widget: 'popover' })` shows as one row (label, a summary
   of its values, colour swatches) that opens its fields in a popover. `typographyField(title,
 defaults, extra)` from `core/typography/typography-field.ts` builds one for typography (font,

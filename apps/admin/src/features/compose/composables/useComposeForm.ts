@@ -32,12 +32,15 @@ const layoutFor = (template: TemplateDefinition, schema: Record<string, unknown>
     title: group.label,
     paths: group.fields,
     ...(group.popovers ? { popovers: group.popovers } : {}),
+    ...(group.sideSettings ? { sideSettings: group.sideSettings } : {}),
     ...(group.visibleWhen ? { visibleWhen: group.visibleWhen } : {}),
+    ...(group.fieldsWhen ? { fieldsWhen: group.fieldsWhen } : {}),
     ...(group.resettable ? { resettable: true } : {}),
   }));
   const grouped = new Set(
     groups.flatMap((group) => [
       ...group.paths,
+      ...(group.sideSettings ?? []).flatMap((side) => side.fields),
       ...(group.popovers ?? []).flatMap((popover) => popover.fields),
     ]),
   );

@@ -14,7 +14,7 @@ export const splitSlider = defineReveal({
   id: 'split-slider',
   durationSec: 2,
   revealedAt: 0.78,
-  label: 'Split slider',
+  label: 'Split slider (animation)',
   description: 'A divider with BEFORE / AFTER labels sweeps back and forth before clearing.',
   render: (input) =>
     splitCompareNodes({
