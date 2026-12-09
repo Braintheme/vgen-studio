@@ -27,6 +27,8 @@ export type FieldWidget =
   | 'video-range'
   /** `{ enabled, trackId, volume }`: a built-in sound or a library track (see `soundEffectField`). */
   | 'sound-effect'
+  /** A library photo or PNG kept with the settings (asset id or null, see `imageAssetField`). */
+  | 'image-asset'
   /** `{ shadows, midtones, highlights }` of `{ hue, amount }`: Final Cut-like colour wheels. */
   | 'color-wheels'
   /**

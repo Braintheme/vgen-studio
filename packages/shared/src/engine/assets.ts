@@ -41,4 +41,6 @@ export interface ResolvedAssets {
    * by cue key. Cues without an entry use the engine's built-in sound.
    */
   readonly sounds?: Readonly<Record<string, ResolvedAudio>>;
+  /** Library images chosen in settings (`TemplateDefinition.imageAssets`), by key. */
+  readonly images?: Readonly<Record<string, ResolvedImage>>;
 }

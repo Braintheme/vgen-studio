@@ -1,3 +1,4 @@
+import type { BaseProps } from '@vgen/shared';
 import { computed, type ComputedRef } from 'vue';
 import { findTemplateDefinition } from '@/engines/catalog';
 import { useComposeDraftStore } from '@/stores/compose-draft';
@@ -11,8 +12,13 @@ export const useDraftMediaUsage = (): ComputedRef<ReadonlyMap<string, readonly s
   return computed(() => {
     const usage = new Map<string, string[]>();
     for (const [templateId, draft] of Object.entries(drafts.all())) {
-      const name = findTemplateDefinition(templateId)?.name ?? templateId;
-      for (const value of Object.values(draft.media)) {
+      const template = findTemplateDefinition(templateId);
+      const name = template?.name ?? templateId;
+      // Settings images (a title's PNG) are kept too.
+      const settingsIds = Object.values(
+        template?.imageAssets?.({ ...draft.settings, media: draft.media } as unknown as BaseProps) ?? {},
+      );
+      for (const value of [...Object.values(draft.media), settingsIds]) {
         const ids: readonly string[] = typeof value === 'string' ? [value] : (value ?? []);
         for (const id of ids) {
           const names = usage.get(id) ?? [];

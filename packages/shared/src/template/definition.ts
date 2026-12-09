@@ -10,6 +10,7 @@ import { deepMerge, type DeepPartial } from '../util.js';
 import {
   mediaSchemaFromSlots,
   missingConditionalSlots,
+  ungroupedSlots,
   type MediaInfoMap,
   type MediaSlot,
   type MediaWarning,
@@ -63,6 +64,11 @@ export interface TemplateDefinition<P extends BaseProps = BaseProps> {
    * only); resolved into `ResolvedAssets.sounds` by the worker and the admin preview.
    */
   soundTracks?(props: P): Readonly<Record<string, string>>;
+  /**
+   * Library images chosen in settings (`imageAssetField`), by key (set ones only); resolved into
+   * `ResolvedAssets.images` by the worker and the admin preview.
+   */
+  imageAssets?(props: P): Readonly<Record<string, string>>;
 }
 
 /** Text fields must be built with `textField()` (or produce the same shape). */
@@ -94,6 +100,14 @@ const buildSchemas = <
             code: 'custom',
             path: ['media', slot.key],
             message: `${slot.label} is required`,
+          });
+        }
+        for (const slot of ungroupedSlots(parts.mediaSlots, props)) {
+          const group = slot.group;
+          context.addIssue({
+            code: 'custom',
+            path: ['media', slot.key],
+            message: `Add whole groups of ${String(group?.size ?? 2)} (${group?.labels.join(', ') ?? ''})`,
           });
         }
       }),
@@ -147,6 +161,11 @@ export interface TemplateSpec<
   checkMedia?(media: MediaInfoMap): readonly MediaWarning[];
   prepareAssets?(context: PrepareAssetsContext<P>): Promise<PreparedMediaMap>;
   soundTracks?(props: P): Readonly<Record<string, string>>;
+  /**
+   * Library images chosen in settings (`imageAssetField`), by key (set ones only); resolved into
+   * `ResolvedAssets.images` by the worker and the admin preview.
+   */
+  imageAssets?(props: P): Readonly<Record<string, string>>;
 }
 
 /** Builds a template definition (including its props schema) from a declarative spec. */
@@ -183,6 +202,7 @@ export const defineTemplate = <
     ...(spec.checkMedia === undefined ? {} : { checkMedia: spec.checkMedia.bind(spec) }),
     ...(spec.prepareAssets === undefined ? {} : { prepareAssets: spec.prepareAssets.bind(spec) }),
     ...(spec.soundTracks === undefined ? {} : { soundTracks: spec.soundTracks.bind(spec) }),
+    ...(spec.imageAssets === undefined ? {} : { imageAssets: spec.imageAssets.bind(spec) }),
   };
 };
 

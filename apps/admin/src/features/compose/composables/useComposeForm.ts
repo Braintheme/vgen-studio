@@ -1,4 +1,4 @@
-import type { BaseProps, TemplateDefinition } from '@vgen/shared';
+import { resolveTemplateDefaults, valueAtPath, type BaseProps, type TemplateDefinition } from '@vgen/shared';
 import { z } from 'zod';
 import { useSchemaForm, type SchemaFormState, type SchemaValues } from '@/composables/useSchemaForm';
 import { buildFormSections, childPaths, type FormSectionSpec, type SectionLayout } from '@/lib/schema-form';
@@ -21,6 +21,8 @@ export interface ComposeFormState extends SchemaFormState<TemplateSettings> {
   readonly schema: Readonly<Record<string, unknown>>;
   /** Paths the form does not show. */
   readonly hidden: readonly string[];
+  /** Puts the given settings back to the template defaults (a section's "Reset"). */
+  readonly resetPaths: (paths: readonly string[]) => void;
 }
 
 /** Section layout: base sections, the template's own groups, leftovers, then style/music. */
@@ -31,6 +33,7 @@ const layoutFor = (template: TemplateDefinition, schema: Record<string, unknown>
     paths: group.fields,
     ...(group.popovers ? { popovers: group.popovers } : {}),
     ...(group.visibleWhen ? { visibleWhen: group.visibleWhen } : {}),
+    ...(group.resettable ? { resettable: true } : {}),
   }));
   const grouped = new Set(
     groups.flatMap((group) => [
@@ -59,10 +62,14 @@ export const useComposeForm = (
     ...(template.ui?.hiddenFields ?? []),
   ];
   const form = useSchemaForm(template.settingsSchema, { ...initialSettings });
+  const defaults = resolveTemplateDefaults(template);
   return {
     ...form,
     schema,
     hidden,
+    resetPaths: (paths) => {
+      for (const path of paths) form.setFieldValue(path, structuredClone(valueAtPath(defaults, path)));
+    },
     sections: buildFormSections(schema, layoutFor(template, schema), hidden),
   };
 };

@@ -3,7 +3,7 @@ import {
   defineTemplate,
   FontIdSchema,
   FORMATS,
-  imageSlot,
+  imageAssetField,
   soundEffectField,
   soundEffectTracks,
   textField,
@@ -34,7 +34,9 @@ import {
 import { seamTransitionField } from '../../core/transitions/registry.js';
 import { videoFramingField } from '../../core/video-framing/framing.js';
 import { videoGradeField } from '../../core/video-grade/schema.js';
-import { reelTimeline, type ReelTimeline } from './timeline.js';
+import { ctaStyleFields } from '../../core/cta/fields.js';
+import { alignPairsInList } from '../../core/pairs/align-pair.js';
+import { PHOTO_SETS, reelTimeline, type PhotoSet, type ReelTimeline } from './timeline.js';
 
 export const TITLE_SIZES = ['s', 'm', 'l'] as const;
 export const TITLE_ANIMATIONS = ['rise', 'none', 'pop'] as const;
@@ -59,7 +61,7 @@ const slider = (title: string, min: number, max: number, value: number, step: nu
 export const presetReelTemplate = defineTemplate({
   id: 'preset-reel',
   engine: 'remotion',
-  version: '1.13.0',
+  version: '1.14.0',
   name: 'Preset Reel',
   // Gallery card (admin static file; regenerate from fixture renders when the look changes).
   thumbnailUrl: '/template-previews/preset-reel.jpg',
@@ -82,8 +84,34 @@ export const presetReelTemplate = defineTemplate({
       description: 'In the order they are shown',
       multiple: { min: 1, max: 25 },
     },
-    imageSlot('before', { label: 'Before', required: true, description: 'Original photo' }),
-    imageSlot('after', { label: 'After', required: true, description: 'Edited photo, same framing' }),
+    // One pair (the default); the list modes read `photos` instead.
+    {
+      key: 'before',
+      kind: 'image',
+      label: 'Before',
+      required: false,
+      requiredWhen: { field: 'params.photoSet', equals: ['pair'] },
+      description: 'Original photo',
+    },
+    {
+      key: 'after',
+      kind: 'image',
+      label: 'After',
+      required: false,
+      requiredWhen: { field: 'params.photoSet', equals: ['pair'] },
+      description: 'Edited photo, same framing',
+    },
+    {
+      key: 'photos',
+      kind: 'image',
+      label: 'Photos',
+      required: false,
+      requiredWhen: { field: 'params.photoSet', equals: ['pairs', 'photos'] },
+      description: 'Pairs: before, after, before, after… (sorted by name). Photos: in this order.',
+      multiple: { min: 2, max: 20 },
+      group: { size: 2, labels: ['Before', 'After'] },
+      groupWhen: { field: 'params.photoSet', equals: ['pairs'] },
+    },
   ],
   // The length follows the content (clip + screenshots + card); this field is hidden.
   duration: { default: 20, min: 4, max: 90 },
@@ -122,6 +150,33 @@ export const presetReelTemplate = defineTemplate({
       label: 'Card footer',
       default: 'YOURSITE.COM - Premium Lightroom Presets',
       maxLength: 60,
+      scope: 'style',
+    }),
+    settingsFooter: textField({
+      label: 'Line under the screenshots',
+      default: 'Follow for more :)',
+      maxLength: 48,
+      enabled: false,
+      scope: 'style',
+    }),
+    // The call to action under the card (references/7).
+    ctaQuestion: textField({
+      label: 'Question',
+      default: 'WANT THIS LOOK?',
+      maxLength: 80,
+      multiline: true,
+      scope: 'style',
+    }),
+    ctaLead: textField({
+      label: 'Call to action: first line',
+      default: 'COMMENT',
+      maxLength: 24,
+      scope: 'style',
+    }),
+    ctaWord: textField({
+      label: 'Call to action: big word',
+      default: 'PRESET',
+      maxLength: 16,
       scope: 'style',
     }),
     // Palette finale.
@@ -178,6 +233,12 @@ export const presetReelTemplate = defineTemplate({
     }),
     ...titleLayoutFields({ lineGap: 0, shadow: { opacity: 0.35, blur: 12, x: 0, y: 2 } }),
     ...instagramTitleFields(),
+    titleImage: imageAssetField({
+      label: 'Title image',
+      hint: 'A picture (e.g. a PNG logo with transparency): in place of the main line, or under the text in the Instagram look. Presets keep it.',
+    }),
+    titleImageWidth: slider('Image width', 0.15, 1, 0.6, 0.01, '×'),
+    titleImageGap: slider('Gap above the image', 0, 240, 32, 1, 'px'),
     titleAnimation: z
       .enum(TITLE_ANIMATIONS)
       .default('rise')
@@ -189,6 +250,13 @@ export const presetReelTemplate = defineTemplate({
     showSettings: z.boolean().default(true).meta({ title: 'Show the screenshots', widget: 'switch' }),
     background: backgroundField({ title: 'Settings background', default: 'light-streaks' }),
     screenSec: slider('Time per screenshot', 0.3, 3, 0.8, 0.05, 's'),
+    screenScale: slider('Screenshot size', 0.5, 1.2, 1, 0.05, '×'),
+    settingsPhotoBg: z.boolean().default(false).meta({
+      title: 'Blurred photo background',
+      widget: 'switch',
+      hint: 'The first edited photo, heavily blurred, behind the screenshots instead of the background above.',
+    }),
+    settingsPhotoDim: slider('Photo background dim', 0, 0.9, 0.25, 0.05),
     screenBorder: z
       .object({
         width: slider('Border width', 0, 32, 16, 1, 'px'),
@@ -206,6 +274,35 @@ export const presetReelTemplate = defineTemplate({
         widget: 'segmented',
         optionLabels: { card: 'Instant card', palette: 'Palette grade' },
       }),
+    // What the card shows (references/7): one pair, pairs from a list, or edited photos only.
+    photoSet: z
+      .enum(PHOTO_SETS)
+      .default('pair')
+      .meta({
+        title: 'Photos',
+        widget: 'segmented',
+        optionLabels: { pair: 'One pair', pairs: 'Pairs from a list', photos: 'Photos from a list' },
+        hint: 'Pairs: each pair is revealed in turn, with a cut between pairs. Photos: edited photos only, crossfading. The palette finale uses the first pair.',
+      }),
+    photoSec: slider('Each photo shows for', 0.4, 4, 1.2, 0.05, 's'),
+    cardSize: slider('Card size', 0.5, 1, 1, 0.01, '×'),
+    cardBorder: z.number().min(0).max(3).default(1).meta({
+      title: 'Card border',
+      widget: 'slider',
+      step: 0.05,
+      unit: '×',
+      hint: 'The white border around the photo: 1 = the original thin border, 0 = none.',
+    }),
+    cardCorners: z.number().min(0).max(2).default(1).meta({
+      title: 'Card corner radius',
+      widget: 'slider',
+      step: 0.05,
+      unit: '×',
+      hint: "Times Style's corner radius: 1 = as before, 0 = square corners.",
+    }),
+    cta: z.boolean().default(false).meta({ title: 'Call to action under the card', widget: 'switch' }),
+    ctaPlate: ColorSchema.default('#1f1f1f').meta({ title: 'Question plate colour' }),
+    ...ctaStyleFields(),
     palette: z
       .object({
         ...paletteGradeFields(),
@@ -249,11 +346,12 @@ export const presetReelTemplate = defineTemplate({
         label: 'Clip',
         fields: ['params.clip', 'params.framing', 'params.punchIn', 'params.clipAudio'],
       },
-      { id: 'clip-grade', label: 'Clip color grading', fields: ['params.clipGrade'] },
+      { id: 'clip-grade', label: 'Clip color grading', fields: ['params.clipGrade'], resettable: true },
       ...titleGroups({
         styles: ['reel', ...TITLE_STYLES],
         textPath: 'texts.titleText',
         entranceField: 'params.titleAnimation',
+        instagramFields: ['params.titleImage', 'params.titleImageWidth', 'params.titleImageGap'],
         layoutFields: [
           'params.titleSize',
           'params.titleScale',
@@ -263,7 +361,14 @@ export const presetReelTemplate = defineTemplate({
         title: {
           id: 'title',
           label: 'Title',
-          fields: ['texts.titleLead', 'texts.titleHero', 'texts.titleTail', 'params.titleStyle'],
+          fields: [
+            'texts.titleLead',
+            'texts.titleHero',
+            'texts.titleTail',
+            'params.titleStyle',
+            'params.titleImage',
+            'params.titleImageWidth',
+          ],
           popovers: [
             {
               id: 'title-font',
@@ -301,12 +406,16 @@ export const presetReelTemplate = defineTemplate({
           'texts.settingsTitle',
           'params.background',
           'params.screenSec',
+          'params.screenScale',
+          'texts.settingsFooter',
+          'params.settingsPhotoBg',
+          'params.settingsPhotoDim',
           'params.screenBorder',
           'params.panelFloat',
           'params.toSettings',
         ],
       },
-      { id: 'finale', label: 'Finale', fields: ['params.finale'] },
+      { id: 'finale', label: 'Finale', fields: ['params.finale', 'params.photoSet'] },
       {
         id: 'card',
         label: 'Before / after card',
@@ -316,10 +425,36 @@ export const presetReelTemplate = defineTemplate({
           'texts.cardLens',
           'texts.cardExposure',
           'texts.cardFooter',
+          'params.photoSec',
           'params.revealEffect',
           'params.beforeHoldSec',
           'params.afterHoldSec',
           'params.backdropDim',
+        ],
+        popovers: [
+          {
+            id: 'card-frame',
+            label: 'Card size & border',
+            fields: ['params.cardSize', 'params.cardBorder', 'params.cardCorners'],
+          },
+        ],
+      },
+      {
+        id: 'cta',
+        label: 'Call to action',
+        visibleWhen: { field: 'params.finale', equals: ['card'] },
+        fields: ['params.cta', 'texts.ctaQuestion', 'texts.ctaLead', 'texts.ctaWord'],
+        popovers: [
+          {
+            id: 'cta-colors',
+            label: 'Colours',
+            fields: ['params.ctaPlate', 'params.ctaTopColor', 'params.ctaBottomColor', 'params.ctaLeadColor'],
+          },
+          {
+            id: 'cta-look',
+            label: 'Size & entrance',
+            fields: ['params.ctaSize', 'params.ctaGrain', 'params.ctaShadow', 'params.ctaEntrance'],
+          },
         ],
       },
       ...paletteGradeGroups('params.palette.', ['texts.beforeLabel', 'texts.afterLabel'], 'palette-', [
@@ -352,7 +487,15 @@ export const presetReelTemplate = defineTemplate({
       : Math.min(timeline.totalFrames - 1, timeline.reveal.from + timeline.reveal.duration + 2);
   },
   checkMedia: checkBeforeAfterMedia,
-  prepareAssets: alignBeforeAfter,
+  // One pair: the after photo is aligned to the before; pairs from a list: each pair likewise.
+  prepareAssets: async (context) =>
+    alignPairsInList(
+      { ...context, media: await alignBeforeAfter(context) },
+      'photos',
+      (context.props as { params: { photoSet: PhotoSet } }).params.photoSet === 'pairs',
+    ),
+  imageAssets: (props): Readonly<Record<string, string>> =>
+    props.params.titleImage ? { title: props.params.titleImage } : {},
   soundTracks: (props) =>
     soundEffectTracks({ shutter: props.params.shutterSound, swoosh: props.params.swooshSound }),
 });
@@ -373,6 +516,8 @@ interface TimelineProps {
     readonly punchIn: { readonly enabled: boolean; readonly atSec: number };
     readonly shutterBeforeSec: number;
     readonly finale: (typeof FINALES)[number];
+    readonly photoSet: PhotoSet;
+    readonly photoSec: number;
     readonly palette: {
       readonly introHoldSec: number;
       readonly processSpeed: number;
@@ -399,6 +544,8 @@ export function timelineOf(props: TimelineProps): ReelTimeline {
   const palette = paletteTimelineOf(props);
   const { params } = props;
   const screens = props.media['settings'];
+  const photos = props.media['photos'];
+  const listed = Array.isArray(photos) ? photos.length : 0;
   return reelTimeline({
     fps: props.fps,
     clipSec: videoRangeSec(params.clip),
@@ -411,5 +558,8 @@ export function timelineOf(props: TimelineProps): ReelTimeline {
     punchInAtSec: params.punchIn.enabled ? params.punchIn.atSec : null,
     shutterBeforeSec: params.shutterBeforeSec,
     finaleSec: palette ? palette.totalFrames / props.fps : null,
+    photoSet: params.photoSet,
+    items: params.photoSet === 'pairs' ? Math.floor(listed / 2) : listed,
+    photoSec: params.photoSec,
   });
 }

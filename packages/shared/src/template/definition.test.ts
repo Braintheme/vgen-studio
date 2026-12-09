@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ASSET_A, ASSET_B, fixtureTemplate } from '../testing/fixtures.js';
 import { assertValidTemplate } from '../registry/validate-template.js';
 import { defineTemplate, parseTemplateProps, resolveTemplateDefaults } from './definition.js';
-import { isSlotOff, isSlotRequired } from './media-slots.js';
+import { isSlotOff, isSlotRequired, slotGroupOf } from './media-slots.js';
 
 describe('a slot with requiredWhen', () => {
   const slot = {
@@ -58,6 +58,59 @@ describe('a slot with requiredWhen', () => {
       assertValidTemplate({
         ...template,
         mediaSlots: [{ ...slot, requiredWhen: { field: 'params.nope', equals: [true] } }],
+      });
+    }).toThrow(/unknown field "params.nope"/);
+    expect(() => {
+      assertValidTemplate(template);
+    }).not.toThrow();
+  });
+});
+
+describe('a slot with groupWhen', () => {
+  const slot = {
+    key: 'photos',
+    kind: 'image',
+    label: 'Photos',
+    required: true,
+    multiple: { min: 2, max: 6 },
+    group: { size: 2, labels: ['Before', 'After'] },
+    groupWhen: { field: 'params.mode', equals: ['pairs'] },
+  } as const;
+  const template = defineTemplate({
+    id: 'grouped',
+    engine: 'fixture',
+    version: '1.0.0',
+    name: 'Grouped',
+    description: 'Test template',
+    mediaSlots: [slot],
+    duration: { default: 10, min: 5, max: 20 },
+    texts: {},
+    params: { mode: z.enum(['pairs', 'photos']).default('pairs') },
+    posterFrame: () => 0,
+  });
+  const three = [ASSET_A, ASSET_A, ASSET_A];
+
+  it('needs whole groups while its setting is on', () => {
+    const result = parseTemplateProps(template, { media: { photos: three } });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: ['media', 'photos'] });
+    expect(slotGroupOf(slot, { params: { mode: 'pairs' } })).toEqual(slot.group);
+  });
+
+  it('takes any length item by item while it is off', () => {
+    const params = { mode: 'photos' };
+    expect(parseTemplateProps(template, { media: { photos: three }, params }).success).toBe(true);
+    expect(slotGroupOf(slot, { params })).toBeNull();
+  });
+
+  it('must name a group and a known field', () => {
+    expect(() => {
+      assertValidTemplate({ ...template, mediaSlots: [{ ...slot, group: undefined }] });
+    }).toThrow(/groupWhen needs a group/);
+    expect(() => {
+      assertValidTemplate({
+        ...template,
+        mediaSlots: [{ ...slot, groupWhen: { field: 'params.nope', equals: ['pairs'] } }],
       });
     }).toThrow(/unknown field "params.nope"/);
     expect(() => {

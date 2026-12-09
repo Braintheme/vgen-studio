@@ -25,7 +25,7 @@ import { VideoPlane } from '../../core/primitives/VideoPlane.js';
 import { RevealEffect } from '../../core/reveals/RevealEffect.js';
 import { SeamedSection, type Seam } from '../../core/transitions/SeamedSection.js';
 import { cameraAt } from './camera.js';
-import { CtaTitle } from './CtaTitle.js';
+import { CtaTitle } from '../../core/cta/CtaTitle.js';
 import { timelineOf, type PresetFlipProps } from './manifest.js';
 import { PaletteFx } from './PaletteFx.js';
 import { labelCenterY, PresetLabel, type LabelSwap } from './PresetLabel.js';

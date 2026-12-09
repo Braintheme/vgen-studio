@@ -15,6 +15,10 @@ export const MediaSlotDtoSchema = z.object({
     .optional(),
   multiple: z.object({ min: z.number().int(), max: z.number().int() }).optional(),
   group: z.object({ size: z.number().int(), labels: z.array(z.string()) }).optional(),
+  /** The group applies only while this setting holds one of the values. */
+  groupWhen: z
+    .object({ field: z.string(), equals: z.array(z.union([z.string(), z.number(), z.boolean()])) })
+    .optional(),
   /** Each item's settings: one entry per item in the array at `field` (see `MediaSlotItems`). */
   items: z
     .object({ field: z.string(), range: z.string().optional(), length: z.string().optional() })

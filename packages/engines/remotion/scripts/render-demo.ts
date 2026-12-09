@@ -6,6 +6,9 @@
 //        [--scenes=<dir of photos and videos>]   (a `visual` list slot, e.g. marketing-reel;
 //        texts per scene: --set='params.scenes.0.text=Hello *world*')
 //        [--scale=2]   (image templates: every slide is a still; 2 = twice the format's size)
+//        [--list=photos:<dir of images>]   (any other image list slot, files sorted by name)
+//        [--image=title:<file>]   (a settings image, `imageAssetField`; also set its param:
+//        --set=params.titleImage=00000000-0000-4000-8000-000000000999)
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,8 +62,26 @@ const { values } = parseArgs({
     scenes: { type: 'string' },
     /** Pixel density of stills (image templates render every slide when `--frames` is omitted). */
     scale: { type: 'string', default: '1' },
+    /** `<slot>:<dir>`: images (sorted by name) for another image list slot. */
+    list: { type: 'string', multiple: true, default: [] },
+    /** `<key>:<file>`: a settings image (`TemplateDefinition.imageAssets`), drawn as is. */
+    image: { type: 'string', multiple: true, default: [] },
   },
 });
+
+/** `key:value` options split at the first colon. */
+const keyed = (entries: readonly string[]): [string, string][] =>
+  entries.map((entry) => {
+    const at = entry.indexOf(':');
+    return [entry.slice(0, at), path.resolve(entry.slice(at + 1))];
+  });
+const extraLists = await Promise.all(
+  keyed(values.list).map(async ([key, dir]) => ({
+    key,
+    dir,
+    files: (await readdir(dir)).filter((file) => /\.(jpe?g|png|webp)$/i.test(file)).sort(),
+  })),
+);
 
 /** `40-44` -> [40, 41, 42, 43, 44]; `60,150` -> [60, 150]. */
 const parseFrames = (spec: string): number[] =>
@@ -106,6 +127,12 @@ const media: Record<string, string | string[]> = {
         ),
       }
     : {}),
+  ...Object.fromEntries(
+    extraLists.map((list, listIndex) => [
+      list.key,
+      list.files.map((_, index) => fakeId(1000 * (listIndex + 2) + index)),
+    ]),
+  ),
 };
 /** Effects this template accepts (null: it has no reveal effect choice). */
 const effects: (string | null)[] = (values.effects?.split(',') ?? REVEAL_EFFECTS.ids).filter(
@@ -198,6 +225,31 @@ const sceneImages = await Promise.all(
     const { width, height } = await sharp(path.join(sceneDir, file)).metadata();
     return { name, width, height };
   }),
+);
+const extraMedia = Object.fromEntries(
+  await Promise.all(
+    extraLists.map(async (list) => [
+      list.key,
+      await Promise.all(
+        list.files.map(async (file, index) => {
+          const name = `${list.key}-${String(index).padStart(2, '0')}${path.extname(file).toLowerCase()}`;
+          await copyFile(path.join(list.dir, file), path.join(assetsDir, name));
+          const { width, height } = await sharp(path.join(list.dir, file)).metadata();
+          return { kind: 'image', name, width, height };
+        }),
+      ),
+    ]),
+  ),
+) as Record<string, { kind: 'image'; name: string; width: number; height: number }[]>;
+const settingsImages = Object.fromEntries(
+  await Promise.all(
+    keyed(values.image).map(async ([key, file]) => {
+      const name = `image-${key}${path.extname(file).toLowerCase()}`;
+      await copyFile(file, path.join(assetsDir, name));
+      const { width, height } = await sharp(file).metadata();
+      return [key, { kind: 'image', name, width, height }] as const;
+    }),
+  ),
 );
 const server = await serveDirectory(assetsDir);
 const base = server.baseUrl;
@@ -313,8 +365,20 @@ for (const format of formats) {
             parsed.data,
             videoSlot?.range ? valueAtPath(parsed.data, videoSlot.range) : null,
           )),
+          ...Object.fromEntries(
+            Object.entries(extraMedia).map(([key, items]) => [
+              key,
+              items.map(({ name, ...item }) => ({ ...item, src: `${base}/${name}` })),
+            ]),
+          ),
         },
         music: null,
+        images: Object.fromEntries(
+          Object.entries(settingsImages).map(([key, { name, ...image }]) => [
+            key,
+            { ...image, src: `${base}/${name}` },
+          ]),
+        ),
       },
     };
     const composition = await selectComposition({

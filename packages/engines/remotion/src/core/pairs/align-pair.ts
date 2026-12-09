@@ -33,3 +33,40 @@ export const alignBeforeAfter = async (context: PrepareAssetsContext<unknown>): 
   );
   return { ...context.media, after: aligned };
 };
+
+/**
+ * Before/after pairs in one list (`before, after, before, after…`): each after photo is brought
+ * to its before photo's pixel size, like `alignBeforeAfter`. `enabled` false (the list is read
+ * photo by photo) returns the media unchanged.
+ */
+export const alignPairsInList = async (
+  context: PrepareAssetsContext<unknown>,
+  key: string,
+  enabled: boolean,
+): Promise<PreparedMediaMap> => {
+  const value = context.media[key];
+  if (!enabled || !Array.isArray(value)) return context.media;
+  const items = [...(value as readonly PreparedImage[])];
+  let mismatched = false;
+  for (let index = 0; index + 1 < items.length; index += 2) {
+    const before = items[index];
+    const after = items[index + 1];
+    if (!before || !after || (before.width === after.width && before.height === after.height)) continue;
+    const ratio = before.width / before.height;
+    if (Math.abs(after.width / after.height - ratio) / ratio > 0.01) mismatched = true;
+    items[index + 1] = await context.images.resize(
+      after,
+      { width: before.width, height: before.height },
+      { fit: 'cover' },
+    );
+  }
+  if (mismatched) {
+    context.warn({
+      code: 'ASPECT_MISMATCH',
+      severity: 'warning',
+      slots: [key],
+      message: 'Some pairs have photos of different proportions; their after photos were cropped to match.',
+    });
+  }
+  return { ...context.media, [key]: items };
+};

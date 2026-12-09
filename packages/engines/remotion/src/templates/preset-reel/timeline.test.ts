@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reelTimeline, screenIndexAt, type ReelTimelineInput } from './timeline.js';
+import { cardItemAt, reelTimeline, screenIndexAt, type ReelTimelineInput } from './timeline.js';
 
 /** The reference cut (references/2) at 60 fps: 12.5 s clip, 8 screens, the card. */
 const reference: ReelTimelineInput = {
@@ -84,5 +84,36 @@ describe('reelTimeline with the palette finale', () => {
     expect(palette.card).toEqual({ from: card.card.from, to: card.card.from + 420 });
     expect(palette.totalFrames).toBe(card.card.from + 420);
     expect(reelTimeline({ ...reference, finaleSec: null })).toEqual(card);
+  });
+});
+
+describe('card items', () => {
+  it('shows one pair by default, as before', () => {
+    const t = reelTimeline(reference);
+    expect(t.items).toEqual([{ from: t.card.from, to: t.card.to, reveal: t.reveal.from }]);
+    expect(t.swooshAts).toEqual([t.swooshAt]);
+  });
+
+  it('plays several pairs back to back, each with its reveal and swoosh', () => {
+    const t = reelTimeline({ ...reference, photoSet: 'pairs', items: 3 });
+    const pair = 58 + 42 + 48;
+    expect(t.card.to - t.card.from).toBe(3 * pair);
+    expect(t.items.map((item) => item.from - t.card.from)).toEqual([0, pair, 2 * pair]);
+    expect(t.items.map((item) => (item.reveal ?? 0) - item.from)).toEqual([58, 58, 58]);
+    expect(t.swooshAts).toHaveLength(3);
+    expect(cardItemAt(t.card.from + pair + 1, t)).toBe(1);
+    expect(cardItemAt(t.totalFrames + 10, t)).toBe(2);
+  });
+
+  it('shows photos for their time each, without reveals', () => {
+    const t = reelTimeline({ ...reference, photoSet: 'photos', items: 7, photoSec: 1 });
+    expect(t.card.to - t.card.from).toBe(7 * 60);
+    expect(t.items.every((item) => item.reveal === null)).toBe(true);
+    expect(t.swooshAts).toEqual([]);
+    expect(t.photoFadeFrames).toBe(21);
+  });
+
+  it('has no items with the palette finale', () => {
+    expect(reelTimeline({ ...reference, finaleSec: 5 }).items).toEqual([]);
   });
 });

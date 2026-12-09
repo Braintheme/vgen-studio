@@ -196,7 +196,29 @@ export const prepareJobAssets = async (deps: PrepareDeps, input: PrepareInput): 
     sounds[cue] = { src: deps.assetServer.urlFor(file), durationSec: track.durationSec };
   }
 
-  return { media: resolvedMedia, music, sounds };
+  // Images chosen in settings (a title's PNG): the original file, so transparency stays.
+  const images: Record<string, ResolvedImage> = {};
+  const imageIds = template.imageAssets?.(props) ?? {};
+  const imageAssets = new Map(
+    (await deps.media.findByIds(Object.values(imageIds))).map((asset) => [asset.id, asset]),
+  );
+  for (const [key, id] of Object.entries(imageIds)) {
+    const asset = imageAssets.get(id);
+    if (!asset || asset.kind !== 'image' || !asset.width || !asset.height) {
+      deps.logger.warn('image not found; rendering without it', { key, assetId: id });
+      continue;
+    }
+    const file = path.join(sourcesDir, `image-${key}${extensionOf(asset)}`);
+    await deps.storage.downloadTo(asset.storageKey, file);
+    images[key] = {
+      kind: 'image',
+      src: deps.assetServer.urlFor(file),
+      width: asset.width,
+      height: asset.height,
+    };
+  }
+
+  return { media: resolvedMedia, music, sounds, images };
 };
 
 /** Cuts the chosen fragment of a video at the output fps, sized for the frame. */

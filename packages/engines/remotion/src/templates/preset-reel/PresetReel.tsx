@@ -1,4 +1,5 @@
 import type React from 'react';
+import { EditTarget } from '../../core/edit-target/EditTarget.js';
 import { useMemo } from 'react';
 import { AbsoluteFill, useVideoConfig } from 'remotion';
 import { MusicLayer } from '../../core/audio/MusicLayer.js';
@@ -17,7 +18,7 @@ import { Grain, Vignette } from '../../core/primitives/Overlays.js';
 import { SeamedSection, type Seam } from '../../core/transitions/SeamedSection.js';
 import { PaletteGradeScene } from '../../core/palette-grade/PaletteGradeScene.js';
 import { useAdjustedPhoto } from '../../core/photo-adjust/useAdjustedPhoto.js';
-import { CardSection } from './CardSection.js';
+import { CardSection, type CardPhotos } from './CardSection.js';
 import { ClipSection } from './ClipSection.js';
 import { paletteTimelineOf, timelineOf, type PresetReelProps } from './manifest.js';
 import { SettingsSection } from './SettingsSection.js';
@@ -34,6 +35,8 @@ export const PresetReel: React.FC<RemotionTemplateProps<PresetReelProps>> = ({ p
     style.fonts.body,
     params.titleAccentFont,
     ...titleFonts(params.titleStyle),
+    // The call to action's font, only when it shows.
+    ...(params.cta && params.finale === 'card' ? (['league-gothic'] as const) : []),
   ]);
   const timeline = useMemo(() => timelineOf(props), [props]);
   const palette = useMemo(() => paletteTimelineOf(props), [props]);
@@ -45,14 +48,33 @@ export const PresetReel: React.FC<RemotionTemplateProps<PresetReelProps>> = ({ p
   };
   const toCard: Seam = { at: timeline.card.from, frames: timeline.seamFrames, transition: params.toCard };
   const hasSettings = timeline.settings.to > timeline.settings.from;
+  // Pairs from a list / photos only (references/7) read `photos`; the palette finale then uses
+  // the first pair.
+  const listed =
+    params.photoSet === 'pair' ? [] : imageAssets(assets.media, 'photos').map((image) => image.src);
+  const firstPair =
+    params.photoSet === 'pair'
+      ? null
+      : params.photoSet === 'pairs'
+        ? { before: listed[0], after: listed[1] }
+        : { before: listed[0], after: listed[0] };
   const before = useAdjustedPhoto(
-    imageAsset(assets.media, 'before')?.src ?? BEFORE_PLACEHOLDER,
+    (firstPair ? firstPair.before : imageAsset(assets.media, 'before')?.src) ?? BEFORE_PLACEHOLDER,
     props.params.adjust.before,
   );
   const after = useAdjustedPhoto(
-    imageAsset(assets.media, 'after')?.src ?? AFTER_PLACEHOLDER,
+    (firstPair ? firstPair.after : imageAsset(assets.media, 'after')?.src) ?? AFTER_PLACEHOLDER,
     props.params.adjust.after,
   );
+  const cardPhotos: readonly CardPhotos[] =
+    params.photoSet === 'pair'
+      ? [{ before, after }]
+      : params.photoSet === 'pairs'
+        ? Array.from({ length: Math.max(1, Math.floor(listed.length / 2)) }, (_, index) => ({
+            before: listed[2 * index] ?? BEFORE_PLACEHOLDER,
+            after: listed[2 * index + 1] ?? AFTER_PLACEHOLDER,
+          }))
+        : (listed.length > 0 ? listed : [AFTER_PLACEHOLDER]).map((src) => ({ before: src, after: src }));
 
   return (
     <AbsoluteFill style={{ backgroundColor: style.colors.background, overflow: 'hidden' }}>
@@ -69,6 +91,7 @@ export const PresetReel: React.FC<RemotionTemplateProps<PresetReelProps>> = ({ p
             layout={layout}
             props={props}
             video={videoAsset(assets.media, 'clip')}
+            titleImage={assets.images?.['title'] ?? null}
             timeline={timeline}
           />
         )}
@@ -88,6 +111,7 @@ export const PresetReel: React.FC<RemotionTemplateProps<PresetReelProps>> = ({ p
               layout={layout}
               props={props}
               screens={imageAssets(assets.media, 'settings')}
+              backdrop={after}
               timeline={timeline}
             />
           )}
@@ -98,20 +122,23 @@ export const PresetReel: React.FC<RemotionTemplateProps<PresetReelProps>> = ({ p
           palette ? (
             // palette-grade's process, full screen, instead of the card.
             <AbsoluteFill style={{ backgroundColor: '#000000' }}>
-              <PaletteGradeScene
-                frame={local}
-                fps={fps}
-                layout={layout}
-                timeline={palette}
-                before={before}
-                after={after}
-                params={params.palette}
-                texts={{ beforeLabel: props.texts.beforeLabel, afterLabel: props.texts.afterLabel }}
-                fontFamily={fontFamily(style.fonts.heading)}
-                textColor={style.colors.text}
-                seed={props.seed}
-                fontsLoaded={fontsLoaded}
-              />
+              <EditTarget section="palette-process">
+                <PaletteGradeScene
+                  frame={local}
+                  fps={fps}
+                  layout={layout}
+                  timeline={palette}
+                  before={before}
+                  after={after}
+                  params={params.palette}
+                  texts={{ beforeLabel: props.texts.beforeLabel, afterLabel: props.texts.afterLabel }}
+                  fontFamily={fontFamily(style.fonts.heading)}
+                  textColor={style.colors.text}
+                  seed={props.seed}
+                  fontsLoaded={fontsLoaded}
+                  editPrefix="palette-"
+                />
+              </EditTarget>
             </AbsoluteFill>
           ) : (
             <CardSection
@@ -119,8 +146,9 @@ export const PresetReel: React.FC<RemotionTemplateProps<PresetReelProps>> = ({ p
               fps={fps}
               layout={layout}
               props={props}
-              before={before}
-              after={after}
+              photos={cardPhotos}
+              // One pair comes adjusted above; pairs from a list are adjusted per pair; photos are finished.
+              adjust={params.photoSet === 'pairs' ? params.adjust : null}
               timeline={timeline}
             />
           )
@@ -136,14 +164,17 @@ export const PresetReel: React.FC<RemotionTemplateProps<PresetReelProps>> = ({ p
         builtIn="shutter"
         fps={fps}
       />
-      <SoundCue
-        // With the palette finale: on the burst of the dot.
-        at={palette ? timeline.card.from + palette.burst.from : timeline.swooshAt}
-        cue={params.swooshSound}
-        track={assets.sounds?.['swoosh']}
-        builtIn="swoosh"
-        fps={fps}
-      />
+      {(palette ? [timeline.card.from + palette.burst.from] : timeline.swooshAts).map((at) => (
+        <SoundCue
+          key={at}
+          // With the palette finale: on the burst of the dot; with pairs: on each reveal.
+          at={at}
+          cue={params.swooshSound}
+          track={assets.sounds?.['swoosh']}
+          builtIn="swoosh"
+          fps={fps}
+        />
+      ))}
     </AbsoluteFill>
   );
 };

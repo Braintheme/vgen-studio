@@ -1,4 +1,5 @@
 import type React from 'react';
+import { Img } from 'remotion';
 import { fontFamily } from '../fonts.js';
 import type { Layout } from '../layout.js';
 import { ease, type EasingFn } from '../motion.js';
@@ -334,6 +335,13 @@ export interface StyledTitleProps {
   readonly exit?: number;
   /** The `instagram` style's text and look (that style draws nothing without it). */
   readonly instagram?: InstagramTitleSetup;
+  /**
+   * An image (e.g. a PNG logo) in place of the hero line, `width` output pixels wide (height
+   * follows its proportions). The `instagram` look shows it under its text instead, `imageGap`
+   * output pixels below it.
+   */
+  readonly heroImage?: { readonly src: string; readonly width: number } | null;
+  readonly imageGap?: number;
 }
 
 /**
@@ -352,6 +360,8 @@ export const StyledTitle: React.FC<StyledTitleProps> = ({
   lines,
   exit,
   instagram,
+  heroImage,
+  imageGap,
 }) => {
   if (style === 'instagram') {
     return instagram ? (
@@ -363,6 +373,7 @@ export const StyledTitle: React.FC<StyledTitleProps> = ({
         size={size}
         setup={setup}
         look={instagram}
+        image={heroImage ? { ...heroImage, gap: imageGap ?? 0 } : null}
         exit={exit}
       />
     ) : null;
@@ -370,8 +381,10 @@ export const StyledTitle: React.FC<StyledTitleProps> = ({
   const u = layout.unit * size;
   const look = looks(u, layout.unit, colors, setup)[style];
   const shown = (['kicker', 'hero', 'tail'] as const).flatMap((key) => {
-    const text = lines[key];
-    return text && text.trim().length > 0 ? [{ key, text }] : [];
+    const text = key === 'hero' && heroImage ? '' : lines[key];
+    return (key === 'hero' && heroImage) || (text && text.trim().length > 0)
+      ? [{ key, text: text ?? '' }]
+      : [];
   });
   if (shown.length === 0 || (exit ?? 0) >= 1) return null;
 
@@ -394,6 +407,13 @@ export const StyledTitle: React.FC<StyledTitleProps> = ({
       {shown.map(({ key, text }, index) => {
         const line = look.lines[key];
         const motion = entranceMotion(entrance, entranceAt(entrance, frame, fps, index), look.riseFade);
+        if (key === 'hero' && heroImage) {
+          return (
+            <div key={key} style={{ marginTop: gapAbove(key, index), lineHeight: 0, ...motion }}>
+              <Img src={heroImage.src} style={{ width: heroImage.width, height: 'auto', display: 'block' }} />
+            </div>
+          );
+        }
         return (
           <div key={key} style={{ ...line.text, marginTop: gapAbove(key, index), ...motion }}>
             <div

@@ -1,3 +1,4 @@
+import { INSTANT_CARD_CAPTION, INSTANT_CARD_NO_CAPTION } from '../../core/primitives/InstantCard.js';
 import type React from 'react';
 
 const CameraIcon: React.FC<{ readonly size: number; readonly color: string }> = ({ size, color }) => (
@@ -20,6 +21,32 @@ const ApertureIcon: React.FC<{ readonly size: number; readonly color: string }> 
     <path d="M12 2.8 15.8 9.4M21.2 12h-7.6M17.2 19.6 13.4 13M6.8 19.6 10.6 13M2.8 12h7.6M6.8 4.4l3.8 6.6" />
   </svg>
 );
+
+/** Depth of the caption's parts, relative to the card width (references/2's full caption: 0.294). */
+const CAPTION = { top: 0.052, title: 0.054, specs: 0.036, footer: 0.037, gap: 0.022, bottom: 0.071 } as const;
+
+/**
+ * The caption strip's depth (relative to the card width) for the lines shown: the reference's
+ * with every line, shorter with fewer, the border alone with none (`border`: times the reference's).
+ */
+export const captionDepth = (
+  shown: {
+    readonly title: boolean;
+    readonly specs: boolean;
+    readonly footer: boolean;
+  },
+  border = 1,
+): number => {
+  const rows = (['title', 'specs', 'footer'] as const).filter((row) => shown[row]);
+  if (rows.length === 3) return INSTANT_CARD_CAPTION;
+  if (rows.length === 0) return INSTANT_CARD_NO_CAPTION * border;
+  return (
+    CAPTION.top +
+    rows.reduce((sum, row) => sum + CAPTION[row], 0) +
+    CAPTION.gap * (rows.length - 1) +
+    CAPTION.bottom
+  );
+};
 
 export interface CardCaptionProps {
   /** Card width, output pixels: every size is relative to it (references/2). */

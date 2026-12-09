@@ -193,6 +193,28 @@ export const soundEffectField = (options: SoundEffectOptions) => {
 
 export type SoundEffect = z.output<ReturnType<typeof soundEffectField>>;
 
+export interface ImageAssetOptions {
+  readonly label: string;
+  readonly hint?: string;
+}
+
+/**
+ * A library image kept with the settings (style: presets keep it, like a music track), e.g. a
+ * PNG logo in a title. `null`: none. Resolved for the composition through
+ * `TemplateDefinition.imageAssets`; drawn from the original file (a PNG keeps its transparency).
+ */
+export const imageAssetField = (options: ImageAssetOptions) =>
+  z
+    .uuid()
+    .nullable()
+    .default(null)
+    .meta({
+      title: options.label,
+      scope: 'style',
+      widget: 'image-asset',
+      ...(options.hint === undefined ? {} : { hint: options.hint }),
+    });
+
 /** Library tracks of the enabled cues (for `TemplateDefinition.soundTracks`). */
 export const soundEffectTracks = (
   cues: Readonly<Record<string, SoundEffect>>,

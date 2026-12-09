@@ -1,4 +1,5 @@
-import type { ResolvedVideo } from '@vgen/shared';
+import type { ResolvedImage, ResolvedVideo } from '@vgen/shared';
+import { EditTarget } from '../../core/edit-target/EditTarget.js';
 import type React from 'react';
 import { placeholderImage } from '../../core/composition.js';
 import { fontFamily } from '../../core/fonts.js';
@@ -21,11 +22,21 @@ export interface ClipSectionProps {
   readonly layout: Layout;
   readonly props: PresetReelProps;
   readonly video: ResolvedVideo | null;
+  /** A picture in place of the title's main line (references/7), or null. */
+  readonly titleImage: ResolvedImage | null;
   readonly timeline: ReelTimeline;
 }
 
 /** The user's clip (framed, with an optional punch-in) and the styled title over it. */
-export const ClipSection: React.FC<ClipSectionProps> = ({ frame, fps, layout, props, video, timeline }) => {
+export const ClipSection: React.FC<ClipSectionProps> = ({
+  frame,
+  fps,
+  layout,
+  props,
+  video,
+  titleImage,
+  timeline,
+}) => {
   const { params, texts, style } = props;
   const frames = (sec: number) => Math.round(sec * fps);
 
@@ -47,53 +58,61 @@ export const ClipSection: React.FC<ClipSectionProps> = ({ frame, fps, layout, pr
 
   return (
     <>
-      <VideoPlane
-        video={video}
-        placeholder={CLIP_PLACEHOLDER}
-        framing={params.framing}
-        focusZoom={{ scale: mix(1, params.punchIn.scale, punch), x: params.punchIn.x, y: params.punchIn.y }}
-        durationInFrames={clipFrames}
-        volume={volume}
-        grade={params.clipGrade}
-      />
-      <StyledTitle
-        frame={frame}
-        fps={fps}
-        layout={layout}
-        style={params.titleStyle}
-        entrance={params.titleAnimation}
-        size={TITLE_SCALE[params.titleSize] * params.titleScale}
-        colors={{
-          // The Style colours, unless the title has its own.
-          text: params.titleOwnColors ? params.titleColor : style.colors.text,
-          accent: params.titleOwnColors ? params.titleAccent : style.colors.accent,
-          accentFont: fontFamily(params.titleAccentFont),
-          heading: fontFamily(style.fonts.heading),
-        }}
-        setup={{
-          position: params.titlePosition,
-          offsetY: params.titleOffsetY,
-          kickerGap: params.titleKickerGap,
-          lineGap: params.titleLineGap,
-          tailWeight: params.titleTailWeight,
-          shadow: params.titleShadow,
-        }}
-        lines={{
-          kicker: textOf(texts.titleLead),
-          hero: textOf(texts.titleHero),
-          tail: textOf(texts.titleTail),
-        }}
-        instagram={{
-          text: textOf(texts.titleText),
-          font: params.titleIgFont,
-          weight: params.titleIgWeight,
-          align: params.titleIgAlign,
-          color: params.titleIgColor,
-          fill: params.titleIgFill,
-          outline: params.titleIgOutline,
-        }}
-        exit={exit}
-      />
+      <EditTarget section="clip">
+        <VideoPlane
+          video={video}
+          placeholder={CLIP_PLACEHOLDER}
+          framing={params.framing}
+          focusZoom={{ scale: mix(1, params.punchIn.scale, punch), x: params.punchIn.x, y: params.punchIn.y }}
+          durationInFrames={clipFrames}
+          volume={volume}
+          grade={params.clipGrade}
+        />
+      </EditTarget>
+      <EditTarget section={params.titleStyle === 'instagram' ? 'title-instagram' : 'title'}>
+        <StyledTitle
+          frame={frame}
+          fps={fps}
+          layout={layout}
+          style={params.titleStyle}
+          entrance={params.titleAnimation}
+          size={TITLE_SCALE[params.titleSize] * params.titleScale}
+          colors={{
+            // The Style colours, unless the title has its own.
+            text: params.titleOwnColors ? params.titleColor : style.colors.text,
+            accent: params.titleOwnColors ? params.titleAccent : style.colors.accent,
+            accentFont: fontFamily(params.titleAccentFont),
+            heading: fontFamily(style.fonts.heading),
+          }}
+          setup={{
+            position: params.titlePosition,
+            offsetY: params.titleOffsetY,
+            kickerGap: params.titleKickerGap,
+            lineGap: params.titleLineGap,
+            tailWeight: params.titleTailWeight,
+            shadow: params.titleShadow,
+          }}
+          lines={{
+            kicker: textOf(texts.titleLead),
+            hero: textOf(texts.titleHero),
+            tail: textOf(texts.titleTail),
+          }}
+          instagram={{
+            text: textOf(texts.titleText),
+            font: params.titleIgFont,
+            weight: params.titleIgWeight,
+            align: params.titleIgAlign,
+            color: params.titleIgColor,
+            fill: params.titleIgFill,
+            outline: params.titleIgOutline,
+          }}
+          exit={exit}
+          heroImage={
+            titleImage ? { src: titleImage.src, width: layout.width * params.titleImageWidth } : null
+          }
+          imageGap={params.titleImageGap * layout.unit}
+        />
+      </EditTarget>
     </>
   );
 };

@@ -8,6 +8,7 @@ import PresetBar from '@/features/compose/components/PresetBar.vue';
 import PreviewPanel from '@/features/compose/components/PreviewPanel.vue';
 import ProjectEditorHeader from '@/features/compose/components/ProjectEditorHeader.vue';
 import ProjectNeighborsNav from '@/features/compose/components/ProjectNeighborsNav.vue';
+import PreviewTargets from '@/features/compose/components/PreviewTargets.vue';
 import TextStage from '@/features/compose/components/TextStage.vue';
 import TextInspector from '@/features/compose/components/text-inspector/TextInspector.vue';
 import { useComposeScreen } from '@/features/compose/composables/useComposeScreen';
@@ -85,7 +86,11 @@ const activeItems = computed(() =>
         :active-items="activeItems"
         :music="screen.music.view.value"
         :video-sources="screen.videoSources.value"
+        :images="screen.settingsImages.value"
+        :highlight="screen.settingsJump.highlight.value"
         @select-item="screen.showItem"
+        @browse-image="screen.picker.openForField"
+        @reset="screen.resetSettings"
       >
         <template #text-style>
           <TextInspector
@@ -126,8 +131,9 @@ const activeItems = computed(() =>
         @generate="screen.generate"
         @player="(handle) => (screen.playerHandle.value = handle)"
       >
-        <template v-if="text.enabled" #stage>
+        <template #stage>
           <TextStage
+            v-if="text.enabled"
             :width="screen.summary.value.width"
             :height="screen.summary.value.height"
             :layers="stage.layers.value"
@@ -151,6 +157,13 @@ const activeItems = computed(() =>
             @add-block="stage.addBlock"
             @undo="text.undo"
             @redo="text.redo"
+          />
+          <PreviewTargets
+            v-else
+            :hovered="screen.previewTargets.hovered.value"
+            @root="(element) => (screen.previewTargets.root.value = element)"
+            @hold="screen.previewTargets.hold"
+            @edit="screen.settingsJump.jumpTo"
           />
         </template>
       </PreviewPanel>

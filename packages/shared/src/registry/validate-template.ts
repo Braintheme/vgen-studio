@@ -35,6 +35,9 @@ export const assertValidTemplate = (template: TemplateDefinition, engine?: Engin
       problems.push(`media slot "${slot.key}": requiredWhen needs an optional slot (required: false)`);
     }
     const { group, multiple } = slot;
+    if (slot.groupWhen && !group) {
+      problems.push(`media slot "${slot.key}": groupWhen needs a group`);
+    }
     if (!group) continue;
     if (!multiple) {
       problems.push(`media slot "${slot.key}": a group needs a list slot (multiple)`);
@@ -62,6 +65,10 @@ export const assertValidTemplate = (template: TemplateDefinition, engine?: Engin
       const field = slot.requiredWhen?.field;
       if (field !== undefined && valueAtPath(defaults.data, field) === undefined) {
         problems.push(`media slot "${slot.key}": requiredWhen references unknown field "${field}"`);
+      }
+      const groupField = slot.groupWhen?.field;
+      if (groupField !== undefined && valueAtPath(defaults.data, groupField) === undefined) {
+        problems.push(`media slot "${slot.key}": groupWhen references unknown field "${groupField}"`);
       }
     }
   }
