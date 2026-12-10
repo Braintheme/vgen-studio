@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Save, SwatchBook } from '@lucide/vue';
+import { FolderPlus, Save, SwatchBook } from '@lucide/vue';
 import type { StylePresetDto } from '@vgen/shared';
 import { computed } from 'vue';
 import { Badge } from '@/components/ui/badge';
@@ -13,12 +13,15 @@ const props = defineProps<{
   selectedId: string | null;
   modified: boolean;
   busy: boolean;
+  /** Quick flow only: the edit can be kept as a project. */
+  canSaveProject: boolean;
 }>();
 
 const emit = defineEmits<{
   select: [id: string | null];
   save: [];
   update: [];
+  saveProject: [];
 }>();
 
 const selectedName = computed(
@@ -46,7 +49,7 @@ const onSelect = (value: unknown): void => {
         </SelectContent>
       </Select>
       <Badge v-if="selectedId && modified" variant="outline">Modified</Badge>
-      <div class="ml-auto flex gap-2">
+      <div class="ml-auto flex flex-wrap justify-end gap-2">
         <Button
           v-if="selectedId && modified"
           variant="outline"
@@ -59,6 +62,15 @@ const onSelect = (value: unknown): void => {
         <Button variant="outline" size="sm" :disabled="busy" @click="emit('save')"
           ><Save /> Save as preset</Button
         >
+        <Button
+          v-if="canSaveProject"
+          variant="outline"
+          size="sm"
+          :disabled="busy"
+          @click="emit('saveProject')"
+        >
+          <FolderPlus /> Save as project
+        </Button>
       </div>
     </CardContent>
   </Card>

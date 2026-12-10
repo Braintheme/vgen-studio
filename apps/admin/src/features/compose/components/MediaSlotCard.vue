@@ -22,7 +22,7 @@ const uploading = computed(() => props.mediaSlot.uploadProgress !== null);
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <!-- One line in every slot, so cards side by side stay aligned; the full description on hover. -->
     <div class="flex min-w-0 items-baseline justify-between gap-3">
       <span class="shrink-0 text-sm font-medium whitespace-nowrap">

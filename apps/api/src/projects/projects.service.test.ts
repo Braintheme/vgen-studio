@@ -105,6 +105,20 @@ const setup = (presets: StylePresetDto[] = [preset()]) => {
 };
 
 describe('ProjectsService.create', () => {
+  it('uses the default preset unless told to use none', async () => {
+    const { service, repository } = setup();
+    const request = { templateId: 'before-after', quality: 'social', scale: 1 } as const;
+    await service.create(request);
+    await service.create({ ...request, presetId: null });
+    const [withDefault, without] = repository.create.mock.calls.map(
+      ([project]) => project as { presetId: string | null; settings: unknown },
+    );
+    expect(withDefault?.presetId).toBe(PRESET);
+    expect(withDefault?.settings).toMatchObject({ texts: { beforeLabel: { value: 'RAW' } } });
+    expect(without?.presetId).toBeNull();
+    expect(without?.settings).not.toMatchObject({ texts: { beforeLabel: { value: 'RAW' } } });
+  });
+
   it("sets a video scene's length from its fragment (clamped to the video)", async () => {
     const { service, repository } = setup([]);
     await service.create({

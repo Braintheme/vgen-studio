@@ -40,8 +40,8 @@ const emit = defineEmits<{
         <ArrowLeftRight /> {{ action.label }}
       </Button>
     </CardHeader>
-    <CardContent class="grid gap-4 px-4">
-      <div class="grid gap-4 sm:grid-cols-2">
+    <CardContent class="grid grid-cols-1 gap-4 px-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <template v-for="slot in slots" :key="slot.key">
           <MediaGallerySlot
             v-if="slot.multiple"

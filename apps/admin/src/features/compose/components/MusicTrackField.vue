@@ -30,7 +30,7 @@ const onSelect = (value: unknown): void => {
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <Label>{{ label }}</Label>
     <Select :model-value="trackId ?? DEFAULT_TRACK_VALUE" :disabled="disabled" @update:model-value="onSelect">
       <SelectTrigger class="w-full" :aria-label="label">

@@ -209,7 +209,8 @@ cached copy. Redis is required, like for the queues.
 A **project** is one future video kept on the server (`project` table): a template, its settings
 (the editor's raw form values: everything but media), its media (slot key → asset id(s) or null),
 quality, scale and the preset it started from. The quick flow (Templates → editor → Generate)
-does not use projects: it keeps the template's browser draft.
+does not use projects: it keeps the template's browser draft. "Save as project" there creates a
+project from what is on screen (`useSaveAsProject`) and opens it; the browser draft stays.
 
 - **Editor.** `/projects/:id` is the same editor as `/compose/:templateId`
   (`features/compose/views/ComposeWorkspace.vue`); only its draft source differs
@@ -244,7 +245,7 @@ A script prepares projects; the owner reviews them in the editor and renders. Al
 4. **Media**: `POST /media` (multipart, field `files`, up to 10 per request; JPEG / PNG / WebP photos,
    videos) → assets with `id`, `originalName`, `kind`. Uploads get previews, a proxy and a
    filmstrip in the background; files already uploaded are listed by `GET /media`.
-5. **Project**: `POST /projects` with `templateId` (its default preset applies) or `presetId`,
+5. **Project**: `POST /projects` with `templateId` (its default preset applies; `presetId: null` = none) or `presetId`,
    an optional `name`, `settings` (deep-merged over the template defaults and the preset's
    style: titles, music, clip range…) and `media` (`{ "clip": "<id>", "before": "<id>", … }`).
    Settings and media are checked strictly: unknown slots, missing files, a video in a photo

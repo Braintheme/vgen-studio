@@ -26,7 +26,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="grid gap-3">
+  <div class="grid grid-cols-1 gap-3">
     <!-- A widget over many fields labels itself with a plain element (no FormLabel). -->
     <p class="text-sm font-medium">{{ field.label }}</p>
     <p v-if="!view || view.items.length === 0" class="text-sm text-muted-foreground">
@@ -35,7 +35,7 @@ const emit = defineEmits<{
     <section
       v-for="item in view?.items ?? []"
       :key="item.assetId"
-      class="grid gap-3 rounded-lg border p-3"
+      class="grid grid-cols-1 gap-3 rounded-lg border p-3"
       :class="{ 'border-primary': activeIndex === item.index }"
     >
       <button

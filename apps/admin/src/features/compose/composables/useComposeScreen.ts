@@ -32,6 +32,7 @@ import { useMediaPicker, type MediaPickerState } from './useMediaPicker';
 import { useMediaSlots, type MediaSlotsState } from './useMediaSlots';
 import { usePlayerAdapter } from './usePlayerAdapter';
 import { usePosterPreview } from './usePosterPreview';
+import { useSaveAsProject, type SaveAsProjectState } from './useSaveAsProject';
 import { useSettingsImages } from './useSettingsImages';
 import { useSlotItemViews, useSlotItems } from './useSlotItems';
 import { useTextLayers, type TextLayersState } from './useTextLayers';
@@ -84,6 +85,8 @@ export interface ComposeScreenReady {
   readonly generating: ComputedRef<boolean>;
   /** The project being edited; null in the quick flow (the template's browser draft). */
   readonly project: ProjectSession | null;
+  /** Quick flow: keeps the current edit as a project. */
+  readonly saveAsProject: SaveAsProjectState;
 }
 
 export interface ComposeScreenMissing {
@@ -273,5 +276,13 @@ export const useComposeScreen = (
     generate: generation.generate,
     generating: generation.generating,
     project: projectDraft?.session ?? null,
+    saveAsProject: useSaveAsProject({
+      template,
+      values: form.values,
+      draft,
+      presetName: computed(
+        () => presets.presets.value.find((preset) => preset.id === presets.selectedId.value)?.name ?? null,
+      ),
+    }),
   };
 };

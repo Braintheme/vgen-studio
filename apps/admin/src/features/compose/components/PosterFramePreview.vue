@@ -9,7 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <div
       class="relative w-full overflow-hidden rounded-lg bg-muted"
       :style="{ aspectRatio: `${poster.width} / ${poster.height}` }"

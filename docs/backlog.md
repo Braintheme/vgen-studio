@@ -4,6 +4,12 @@ Small improvements to pick up when there is time. One entry per item: what is wr
 where, and a suggested fix. Remove an entry when it is done (the commit says what changed).
 Bigger agreed "later" items stay in `CLAUDE.md` ("Deferred").
 
+## Plans
+
+Bigger work with its own plan file:
+
+- [Remote access to the admin](plans/remote-access.md): a tunnel with a login, chunked uploads.
+
 ## Admin
 
 ### Moving the clip fragment seeks the video on every step

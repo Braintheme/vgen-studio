@@ -9,7 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <div v-if="warnings.length > 0" class="grid gap-2">
+  <div v-if="warnings.length > 0" class="grid grid-cols-1 gap-2">
     <Alert v-for="warning in warnings" :key="warning.code">
       <TriangleAlert v-if="warning.severity === 'warning'" />
       <Info v-else />

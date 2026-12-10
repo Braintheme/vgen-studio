@@ -48,14 +48,14 @@ const shadow = bind('shadow');
 </script>
 
 <template>
-  <div class="grid gap-3">
+  <div class="grid grid-cols-1 gap-3">
     <span class="text-sm font-medium">Colour</span>
     <InspectorColor v-model="color" label="Text" />
     <InspectorColor v-model="accentColor" label="Accent of this layer" />
     <InspectorSegments v-model="accentMode" :options="accentOptions" label="Accent style" />
   </div>
 
-  <div class="grid gap-3">
+  <div class="grid grid-cols-1 gap-3">
     <span class="text-sm font-medium">Plate</span>
     <InspectorSegments v-model="plate" :options="plateOptions" label="Plate" />
     <template v-if="plate !== 'none'">
@@ -66,7 +66,7 @@ const shadow = bind('shadow');
     </template>
   </div>
 
-  <div class="grid gap-3">
+  <div class="grid grid-cols-1 gap-3">
     <span class="text-sm font-medium">Outline and shadow</span>
     <InspectorSlider v-model="strokeWidth" label="Outline" :min="0" :max="30" :step="0.5" :decimals="1" />
     <InspectorColor v-if="strokeWidth > 0" v-model="strokeColor" label="Outline colour" />

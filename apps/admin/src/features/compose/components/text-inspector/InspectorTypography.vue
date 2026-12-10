@@ -80,7 +80,7 @@ const isAlign = (value: unknown): value is TextAlign => ALIGNS.some((item) => it
 </script>
 
 <template>
-  <div class="grid gap-3">
+  <div class="grid grid-cols-1 gap-3">
     <span class="text-sm font-medium">Font</span>
     <Select
       :model-value="look.font"
