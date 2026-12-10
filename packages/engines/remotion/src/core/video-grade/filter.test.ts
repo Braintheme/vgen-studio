@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gradeFilter, sharpenKernel, TABLE_STEPS, wheelTint } from './filter.js';
+import { gradeFilter, TABLE_STEPS, wheelTint } from './filter.js';
+import { sharpenPixels, sharpenWeight } from './sharpen.js';
 import { isNeutralGrade, videoGradeField, type VideoGrade } from './schema.js';
 
 const grade = (overrides: Record<string, unknown> = {}): VideoGrade => videoGradeField().parse(overrides);
@@ -51,11 +52,29 @@ describe('clip grade filter', () => {
 });
 
 describe('clip sharpening', () => {
-  it('is off at 0 and keeps flat areas (the kernel sums to 1)', () => {
-    expect(sharpenKernel(0)).toBeNull();
-    const kernel = sharpenKernel(40) ?? [];
-    expect(kernel.reduce((sum, value) => sum + value, 0)).toBeCloseTo(1);
-    expect(kernel[4]).toBeGreaterThan(1);
+  /** A grey picture from its rows. */
+  const sharpened = (rows: readonly (readonly number[])[], weight: number, step = 1): number[] => {
+    const width = rows[0]?.length ?? 0;
+    const input = new Uint8ClampedArray(rows.flat().flatMap((value) => [value, value, value, 255]));
+    const output = new Uint8ClampedArray(input.length);
+    sharpenPixels(input, output, width, rows.length, weight, step);
+    return Array.from({ length: input.length / 4 }, (_, index) => output[index * 4] ?? -1);
+  };
+
+  it('is off at 0 and keeps flat areas, edges included', () => {
+    expect(sharpenWeight(0)).toBe(0);
+    const flat = [
+      [90, 90, 90],
+      [90, 90, 90],
+    ];
+    expect(sharpened(flat, sharpenWeight(80))).toEqual(flat.flat());
+  });
+
+  it('widens the step between a pixel and its neighbours', () => {
+    const row = [100, 100, 120, 120];
+    expect(sharpened([row], 0.5)).toEqual([100, 90, 130, 120]);
+    // Neighbours two pixels away, for a clip drawn at half its size.
+    expect(sharpened([row], 0.5, 2)).toEqual([90, 90, 130, 130]);
   });
 
   it('makes a grade non-neutral without changing its colours', () => {

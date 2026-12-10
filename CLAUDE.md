@@ -64,7 +64,7 @@ Shared Remotion building blocks (`packages/engines/remotion/src/core`):
   (sections with seams centered on their boundaries; optional `origin` to zoom into a point);
 - `backgrounds/` registry: `light-streaks`, `aurora`, `soft-gradient`, `bokeh`, `solid`;
 - `primitives/`: `PhotoPlane` (+ camera), `PhotoCard` (full bleed ↔ 3D card), `VideoPlane`
-  (framing + focus zoom), `ScreenshotPanel`, `InstantCard`, `Label`, `TagLabel`, `BlurredBackdrop`,
+  (framing + focus zoom), `ScreenshotPanel`, `InstantCard`, `Label`, `TagLabel`, `BlurredBackdrop` (`BakedBackdrop`: the same look, blurred once per photo; for backdrops held over many frames),
   `PaletteWheel`, `ParticleBurst` (shapes via `@remotion/shapes`, drift via `@remotion/noise`),
   `Ripple` (`@remotion/paths` `evolvePath`), overlays;
 - `palette/`: photo palette (`usePhotoPalette`: canvas + `delayRender` in the composition, so the
@@ -94,7 +94,7 @@ Shared Remotion building blocks (`packages/engines/remotion/src/core`):
   (preview = render); neutral values return `src` untouched, so existing renders stay identical;
 - `video-grade/`: colour grading of a template's clip (`videoGradeField()` as `params.clipGrade`, a
   "Clip color grading" group: look, basics like the photos minus clarity, Final Cut-like colour
-  wheels for shadows / midtones / highlights, a sharpen slider: a 3×3 `feConvolveMatrix`; the group
+  wheels for shadows / midtones / highlights, a sharpen slider: `useSharpenEffect`, a canvas effect on the clip's own frames; the group
   has a "Reset" button, `UiFieldGroup.resettable`). An SVG filter on `VideoPlane` (`grade` prop):
   preview = render, neutral = no filter; costs render time only when used;
 - `styled-title/`: the three-line title over a clip (`StyledTitle`, `*accent*` runs; looks `classic`, `plate`, `sticker`, `stack`, `editorial`, and `reel` for `preset-reel`; `titleLayoutFields()`, `titleFonts()`), used by `preset-flip` and `preset-reel`. The `instagram` look is free text (`InstagramTitle`: `texts.titleText` textarea, `params.titleIg*` font / weight / alignment / colour / background off-solid-see-through / outline; the lines' backgrounds merge into one rounded shape, `plate.ts`); `titleGroups()` gives the form a separate group shown only for it. Placement / entrance / exit helpers: `title-block.ts`. Its settings are flat params grouped by `ui.groups[].popovers` (compact rows over existing fields: stored values stay where they are);
@@ -148,7 +148,8 @@ slot also has "add all" per group (e.g. a preset's settings screenshots); the sk
 groups the owner names (`GET /media-groups`).
 
 Renders page: grouped by day, bulk save into a folder picked once (File System Access API on
-`localhost`, plain downloads elsewhere), a "downloaded" mark and filter, rows per page 20 / 50 / 100.
+`localhost`, plain downloads elsewhere), a "downloaded" mark and filter, a "Render time" column
+(start to finish in the worker, no queue wait; `lib/render-time.ts`), rows per page 20 / 50 / 100.
 
 Jump to settings (templates that mark their parts with `EditTarget`, `preset-reel` for now): hover
 the preview, a pencil names the part's settings group; a click unfolds that form section, scrolls
@@ -259,6 +260,10 @@ Also compare a template's option lists via `GET /api/v1/templates/<id>` when reg
 - **Video renders: `colorSpace: 'bt709'` + PNG frames** (`server/index.ts`). Remotion 4's default
   converts with BT.601 and tags an sRGB transfer with no matrix; QuickTime then shows skin tones
   shifted and the shadows lifted (their noise shows). Final Cut exports are BT.709 throughout.
+- **No heavy filters on full-frame layers** (`feConvolveMatrix`, a wide `blur()`): without a GPU Chrome
+  computes them again for every tile of every frame (sharpening alone took 5 s per frame on the i7).
+  Process the picture once on a canvas instead (`useBlurredPhoto`, `useSharpenEffect`), and time a
+  render with the new effect on.
 - **No `will-change: transform` on layers that change scale** (it freezes the raster scale;
   frames rendered in different Chrome tabs then differ). `placeAt()` uses it for translations only.
 - Remotion caches Chrome Headless Shell next to the nearest `package.json` of the cwd: always go

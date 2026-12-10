@@ -5,6 +5,7 @@ import { AbsoluteFill, Freeze, Img, useCurrentFrame, useVideoConfig } from 'remo
 import { framingOffset, isSideways, type VideoFraming } from '../video-framing/framing.js';
 import { useGradeFilter } from '../video-grade/GradeFilter.js';
 import type { VideoGrade } from '../video-grade/schema.js';
+import { useSharpenEffect } from '../video-grade/useSharpenEffect.js';
 
 /** A zoom about a point of the frame (-1..1 per axis, 0 = center); `scale` 1 = none. */
 export interface FocusZoom {
@@ -58,6 +59,10 @@ export const VideoPlane: React.FC<VideoPlaneProps> = ({
   // `fit` is the size on screen: a quarter-turned element is laid out the other way round.
   const boxWidth = isSideways(rotate) ? fit.height : fit.width;
   const boxHeight = isSideways(rotate) ? fit.width : fit.height;
+  const sharpened = useSharpenEffect(
+    grade?.sharpen ?? 0,
+    (isSideways(rotate) ? size.height : size.width) / (fit.width * fit.scale),
+  );
   const media: React.CSSProperties = {
     position: 'absolute',
     left: (width - boxWidth) / 2,
@@ -83,6 +88,7 @@ export const VideoPlane: React.FC<VideoPlaneProps> = ({
                 style={media}
                 muted={silent || !video.hasAudio}
                 volume={volume}
+                {...(sharpened ? { effects: sharpened } : {})}
               />
             </Freeze>
           ) : (

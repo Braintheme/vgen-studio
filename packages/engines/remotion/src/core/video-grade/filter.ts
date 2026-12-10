@@ -109,15 +109,3 @@ export const gradeFilter = (grade: VideoGrade): GradeFilter | null => {
   ].map((v) => Math.round(v * 10000) / 10000);
   return { tables: [table(0), table(1), table(2)], matrix };
 };
-
-/** Strongest sharpening (at 100): the centre weight of the kernel grows by 4× this. */
-const SHARPEN_MAX = 0.5;
-
-/**
- * A 3×3 sharpening kernel (`feConvolveMatrix`, row-major, sums to 1: flat areas stay as they
- * are), or null for no sharpening. `amount`: 0..100.
- */
-export const sharpenKernel = (amount: number): readonly number[] | null => {
-  const a = (Math.min(100, Math.max(0, amount)) / 100) * SHARPEN_MAX;
-  return a > 0 ? [0, -a, 0, -a, 1 + 4 * a, -a, 0, -a, 0] : null;
-};

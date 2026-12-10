@@ -11,6 +11,7 @@ import RenderRowActions from './RenderRowActions.vue';
 import RenderStatusBadge from './RenderStatusBadge.vue';
 import RenderSummary from './RenderSummary.vue';
 import RenderThumbnail from './RenderThumbnail.vue';
+import RenderTime from './RenderTime.vue';
 
 export interface RenderColumnHandlers {
   readonly templateName: (templateId: string) => string;
@@ -81,6 +82,12 @@ export const createRenderColumns = (handlers: RenderColumnHandlers): ColumnDef<R
           ? h(RenderDownloadedMark, { downloadedAt: row.original.downloadedAt })
           : null,
       ]),
+  },
+  {
+    id: 'renderTime',
+    header: 'Render time',
+    size: 130,
+    cell: ({ row }) => h(RenderTime, { render: row.original }),
   },
   {
     id: 'created',
