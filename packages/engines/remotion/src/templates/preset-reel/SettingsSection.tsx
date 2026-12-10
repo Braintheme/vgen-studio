@@ -2,7 +2,7 @@ import type { ResolvedImage } from '@vgen/shared';
 import { EditTarget } from '../../core/edit-target/EditTarget.js';
 import type React from 'react';
 import { BackgroundLayer } from '../../core/backgrounds/BackgroundLayer.js';
-import { BlurredBackdrop } from '../../core/primitives/BlurredBackdrop.js';
+import { BakedBackdrop } from '../../core/primitives/BakedBackdrop.js';
 import { placeholderImage } from '../../core/composition.js';
 import { fontFamily } from '../../core/fonts.js';
 import type { Layout } from '../../core/layout.js';
@@ -81,7 +81,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         field={params.settingsPhotoBg ? 'params.settingsPhotoBg' : 'params.background'}
       >
         {params.settingsPhotoBg ? (
-          <BlurredBackdrop
+          <BakedBackdrop
             src={backdrop}
             blur={PHOTO_BLUR_PX * layout.unit}
             brightness={1 - params.settingsPhotoDim}

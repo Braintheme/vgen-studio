@@ -8,7 +8,7 @@ import { clamp01, ease, mix, progress } from '../../core/motion.js';
 import type { PhotoAdjustments } from '../../core/photo-adjust/schema.js';
 import { useAdjustedPhoto } from '../../core/photo-adjust/useAdjustedPhoto.js';
 import { placeAt } from '../../core/placement.js';
-import { BlurredBackdrop } from '../../core/primitives/BlurredBackdrop.js';
+import { BakedBackdrop } from '../../core/primitives/BakedBackdrop.js';
 import { InstantCard, instantCardGeometry } from '../../core/primitives/InstantCard.js';
 import type { Camera } from '../../core/primitives/camera.js';
 import { PhotoPlane } from '../../core/primitives/PhotoPlane.js';
@@ -333,13 +333,13 @@ const CardItem: React.FC<CardItemProps> = ({
   return (
     <>
       {previous ? (
-        <BlurredBackdrop src={previousAfter} brightness={brightness} saturation={0.9} zoom={1.05} />
+        <BakedBackdrop src={previousAfter} brightness={brightness} saturation={0.9} zoom={1.05} />
       ) : null}
       <div style={{ position: 'absolute', inset: 0, opacity: fadeIn }}>
-        <BlurredBackdrop src={before} brightness={brightness} saturation={0.9} zoom={1.05} />
+        <BakedBackdrop src={before} brightness={brightness} saturation={0.9} zoom={1.05} />
         {afterBackdrop > 0 ? (
           <div style={{ position: 'absolute', inset: 0, opacity: afterBackdrop }}>
-            <BlurredBackdrop src={after} brightness={brightness} saturation={0.9} zoom={1.05} />
+            <BakedBackdrop src={after} brightness={brightness} saturation={0.9} zoom={1.05} />
           </div>
         ) : null}
       </div>

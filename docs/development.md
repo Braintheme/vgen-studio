@@ -77,6 +77,17 @@ were ~20 % faster per batch, four were not (CPU-bound, more memory); `medium` cu
 (the zoom gallery 33 %) for files ~3 % larger, `fast` added little. The first render after a
 worker restart is slower (cold caches).
 
+`preset-reel` 1.15.0 (14.8 s: sharpened clip, blurred photo behind the screenshots, seven photos, call to
+action) on the i7, `medium`, after sharpening and blurred backdrops moved from CSS / SVG filters to
+canvases (2026-12-10; before: 670 s):
+
+| Run                     | 3 tabs | 4 tabs | 6 tabs | 8 tabs |
+| ----------------------- | ------ | ------ | ------ | ------ |
+| one video               | 66 s   | 68 s   | 79 s   | 88 s   |
+| two at once (each took) | 108 s  | 122 s  |        |        |
+
+So `REMOTION_CONCURRENCY=3` with `WORKER_CONCURRENCY=2` suits the 4-core i7.
+
 ### Moving the data to another machine
 
 Everything the owner made lives in Docker volumes (`vgen_postgres-data`: presets, projects,
