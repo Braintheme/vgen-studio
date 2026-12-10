@@ -21,7 +21,7 @@ const emit = defineEmits<{
 <template>
   <FormField v-slot="{ value, handleChange }" :name="field.path">
     <!-- A plain label: the row holds two buttons, no single control. -->
-    <div class="grid gap-2">
+    <div class="grid grid-cols-1 gap-2">
       <span class="text-sm font-medium">{{ field.label }}</span>
       <div class="flex items-center gap-3">
         <button

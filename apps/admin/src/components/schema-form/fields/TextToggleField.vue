@@ -12,7 +12,7 @@ defineProps<{
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <FormField v-slot="{ value: enabled, handleChange: setEnabled }" :name="`${field.path}.enabled`">
       <FormItem class="flex items-center justify-between gap-4">
         <div v-if="field.hint" class="flex items-center gap-1.5">

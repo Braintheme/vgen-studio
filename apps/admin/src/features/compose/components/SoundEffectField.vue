@@ -25,7 +25,7 @@ const toSelectValue = (value: unknown): string => (typeof value === 'string' ? v
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <FormField v-slot="{ value, handleChange }" :name="`${field.path}.enabled`">
       <FormItem class="flex items-center justify-between gap-4">
         <FormLabel>{{ field.label }}</FormLabel>

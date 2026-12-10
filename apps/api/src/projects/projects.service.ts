@@ -70,7 +70,7 @@ export class ProjectsService {
   async create(request: CreateProjectInput): Promise<ProjectDto> {
     const preset = request.presetId
       ? await this.presets.get(request.presetId)
-      : request.templateId
+      : request.templateId && request.presetId !== null
         ? ((await this.presets.list(request.templateId)).find((candidate) => candidate.isDefault) ?? null)
         : null;
     const templateId = request.presetId ? preset?.templateId : request.templateId;

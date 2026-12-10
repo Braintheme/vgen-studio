@@ -26,7 +26,7 @@ const toWheel = (value: unknown): WheelValue => {
 
 <template>
   <!-- A plain label: the wheels are three fields, so no single FormField wraps them. -->
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <span class="text-sm font-medium">{{ field.label }}</span>
     <div class="grid grid-cols-3 gap-2">
       <FormField

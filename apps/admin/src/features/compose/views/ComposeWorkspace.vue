@@ -53,8 +53,8 @@ const activeItems = computed(() =>
     @remove="screen.project.remove"
   />
   <PageHeader v-else :title="screen.template.name" :description="screen.template.description" />
-  <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-    <div class="grid gap-4">
+  <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div class="grid grid-cols-1 gap-4">
       <MediaSlotsPanel
         :slots="screen.media.slots.value"
         :actions="screen.media.actions.value"
@@ -72,10 +72,12 @@ const activeItems = computed(() =>
         :presets="screen.presets.presets.value"
         :selected-id="screen.presets.selectedId.value"
         :modified="screen.presets.modified.value"
-        :busy="screen.presets.busy.value"
+        :busy="screen.presets.busy.value || screen.saveAsProject.saving.value"
+        :can-save-project="screen.project === null"
         @select="screen.presets.select"
         @save="screen.presets.saveAsNew"
         @update="screen.presets.updateSelected"
+        @save-project="screen.saveAsProject.save"
       />
       <ComposeSettingsForm
         v-model:track-id="screen.music.trackId.value"
@@ -113,7 +115,7 @@ const activeItems = computed(() =>
       </ComposeSettingsForm>
     </div>
     <!-- Sticky with the preview: Prev / Next stay at hand while the settings scroll. -->
-    <div class="grid gap-2 lg:sticky lg:top-4">
+    <div class="grid grid-cols-1 gap-2 lg:sticky lg:top-4">
       <ProjectNeighborsNav
         v-if="screen.project?.neighbors.value"
         :neighbors="screen.project.neighbors.value"

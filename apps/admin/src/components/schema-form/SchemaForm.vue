@@ -50,7 +50,7 @@ const setOpen = (id: string, open: boolean): void => {
 </script>
 
 <template>
-  <div class="grid gap-4">
+  <div class="grid grid-cols-1 gap-4">
     <Collapsible
       v-for="section in sections"
       :key="section.id"
@@ -87,7 +87,7 @@ const setOpen = (id: string, open: boolean): void => {
           </Button>
         </CardHeader>
         <CollapsibleContent>
-          <CardContent class="grid gap-4 px-4 pt-1 pb-4">
+          <CardContent class="grid grid-cols-1 gap-4 px-4 pt-1 pb-4">
             <div
               v-for="field in section.fields"
               :key="field.path"

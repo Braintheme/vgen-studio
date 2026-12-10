@@ -24,7 +24,7 @@ const cells = computed(() =>
 
 <template>
   <div
-    class="grid gap-x-6 gap-y-4 sm:[grid-template-columns:repeat(var(--columns),minmax(0,1fr))]"
+    class="grid grid-cols-1 gap-x-6 gap-y-4 sm:[grid-template-columns:repeat(var(--columns),minmax(0,1fr))]"
     :style="{ '--columns': String(field.columns.length) }"
   >
     <div

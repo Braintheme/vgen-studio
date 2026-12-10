@@ -15,7 +15,7 @@ const startSec = defineModel<number>({ required: true });
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <div class="flex items-center justify-between gap-2">
       <Label>{{ label }}</Label>
       <span class="text-xs tabular-nums text-muted-foreground">

@@ -48,7 +48,7 @@ const TONE_CLASS: Record<ProjectStatusView['tone'], string> = {
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <RouterLink
       :to="routeTo.projects()"
       class="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"

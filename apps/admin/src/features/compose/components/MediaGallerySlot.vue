@@ -52,7 +52,7 @@ const onDrop = (index: number): void => {
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <div class="flex min-w-0 items-baseline justify-between gap-3">
       <span class="shrink-0 text-sm font-medium whitespace-nowrap">
         {{ mediaSlot.label }}<span v-if="mediaSlot.required" class="text-destructive"> *</span>

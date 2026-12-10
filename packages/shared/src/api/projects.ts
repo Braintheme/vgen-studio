@@ -52,8 +52,11 @@ export const CreateProjectRequestSchema = z
   .object({
     /** The template; optional when a preset is given (its template is used). */
     templateId: z.string().optional(),
-    /** Style preset to start from; without one, the template's default preset applies. */
-    presetId: z.uuid().optional(),
+    /**
+     * Style preset to start from; without one, the template's default preset applies.
+     * `null`: no preset at all, only the template's defaults.
+     */
+    presetId: z.uuid().nullable().optional(),
     /** Defaults to the preset's or the template's name. */
     name: NameSchema.optional(),
     /** Settings on top of the defaults and the preset (titles, music track, clip range…). */
@@ -62,7 +65,7 @@ export const CreateProjectRequestSchema = z
     quality: QualityPresetSchema.default('social'),
     scale: StillScaleSchema.default(DEFAULT_STILL_SCALE),
   })
-  .refine((value) => value.templateId !== undefined || value.presetId !== undefined, {
+  .refine((value) => value.templateId !== undefined || Boolean(value.presetId), {
     message: 'Give a template or a preset',
     path: ['templateId'],
   });

@@ -56,7 +56,7 @@ const toScale = (raw: unknown): void => {
 
 <template>
   <Card class="gap-4 py-4">
-    <CardContent class="grid gap-4 px-4">
+    <CardContent class="grid grid-cols-1 gap-4 px-4">
       <div v-if="adapter" class="relative">
         <PlayerHost :adapter="adapter" :input="input" @handle="(handle) => emit('player', handle)" />
         <!-- The frame is the top of the player (an image template's pager sits under it). -->
@@ -105,7 +105,7 @@ const toScale = (raw: unknown): void => {
 
       <div class="flex gap-2">
         <Select v-if="stills" :model-value="String(scale)" @update:model-value="toScale">
-          <SelectTrigger class="flex-1" aria-label="Slide size">
+          <SelectTrigger class="min-w-0 flex-1" aria-label="Slide size">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -115,7 +115,7 @@ const toScale = (raw: unknown): void => {
           </SelectContent>
         </Select>
         <Select v-else :model-value="quality" @update:model-value="toQuality">
-          <SelectTrigger class="flex-1" aria-label="Quality">
+          <SelectTrigger class="min-w-0 flex-1" aria-label="Quality">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -129,7 +129,8 @@ from a template (+ its default preset) or a preset, by the owner ("New project")
 (Claude: see docs/architecture.md "API for scripts"). `/projects/:id` is the same editor as the
 quick flow with the project as its draft source (autosave); the Projects page groups them by day
 and renders / deletes in bulk; renders link back (`render_job.project_id`). The quick flow
-(Templates → editor) keeps its browser draft and is unchanged.
+(Templates → editor) keeps its browser draft; its "Save as project" button (next to "Save as
+preset") turns the current edit into a project and opens it.
 
 Assembling videos from a shoot folder ("смонтируй видео из папки"): the `assemble-videos` skill
 (`.claude/skills/assemble-videos/`: scan, sheets, tilt, upload helpers and the owner's rules for

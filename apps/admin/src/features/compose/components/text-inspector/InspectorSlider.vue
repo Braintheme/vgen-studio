@@ -19,7 +19,7 @@ const shown = (value: number): string =>
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <div class="flex items-center justify-between text-sm">
       <span>{{ label }}</span>
       <span class="text-xs tabular-nums text-muted-foreground">{{ shown(model) }}</span>

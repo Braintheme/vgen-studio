@@ -41,8 +41,8 @@ const isFixed = computed(() => props.view.layerId === 'cta' || props.view.layerI
 
 <template>
   <!-- One widget over many values: labelled with plain elements (no FormLabel). -->
-  <div class="grid gap-5" data-text-editor-zone>
-    <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-5" data-text-editor-zone>
+    <div class="grid grid-cols-1 gap-2">
       <div class="flex items-center justify-between gap-2">
         <p class="text-sm font-medium">Text on the frame</p>
         <div v-if="view.sceneCount > 1" class="flex items-center gap-1 text-xs text-muted-foreground">
@@ -93,7 +93,7 @@ const isFixed = computed(() => props.view.layerId === 'cta' || props.view.layerI
       </div>
     </div>
 
-    <div class="grid gap-2">
+    <div class="grid grid-cols-1 gap-2">
       <span class="text-sm">Ready-made looks</span>
       <div class="grid grid-cols-3 gap-1">
         <Button
@@ -114,7 +114,7 @@ const isFixed = computed(() => props.view.layerId === 'cta' || props.view.layerI
       />
     </div>
 
-    <div v-if="view.textEditable" class="grid gap-2">
+    <div v-if="view.textEditable" class="grid grid-cols-1 gap-2">
       <Textarea
         :model-value="view.text"
         rows="3"
@@ -151,7 +151,7 @@ const isFixed = computed(() => props.view.layerId === 'cta' || props.view.layerI
       @update:model-value="(value) => emit('scrim', value)"
     />
 
-    <div v-if="view.sceneCount > 1 && !view.isBlock && !isFixed" class="grid gap-3">
+    <div v-if="view.sceneCount > 1 && !view.isBlock && !isFixed" class="grid grid-cols-1 gap-3">
       <label class="flex items-center justify-between gap-3 text-sm">
         Change the style in every scene
         <Switch :model-value="everywhere" @update:model-value="(value) => emit('everywhere', value)" />

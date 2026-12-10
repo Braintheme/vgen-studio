@@ -10,7 +10,7 @@ const SWATCHES = ['#ffffff', '#17120f', '#ff7a45', '#ffd43b', '#ff4d8d', '#7c5cf
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid grid-cols-1 gap-2">
     <span class="text-sm">{{ label }}</span>
     <div class="flex flex-wrap items-center gap-1.5">
       <button
