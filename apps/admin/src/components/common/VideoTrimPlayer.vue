@@ -4,12 +4,14 @@ import { Pause, Play } from '@lucide/vue';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import FilmstripRange from '@/components/common/FilmstripRange.vue';
 import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
 import { formatTimecode } from '@/lib/format';
 import { clampFragment, initialFragment, type FragmentRange } from '@/lib/stock';
 
 /**
- * A video in a preview dialog (stock results, library files). With `trimming` a range under the
- * player picks a part: playback then loops inside it, and moving a handle shows its frame.
+ * A video in a preview dialog (stock results, library files), with a seek bar under it. With
+ * `trimming` a range under the player picks a part: playback then loops inside it, and moving a
+ * handle shows its frame.
  */
 const props = withDefaults(
   defineProps<{
@@ -84,6 +86,12 @@ const update = (next: [number, number]): void => {
 
 const length = computed(() => Math.max(0.1, duration.value));
 
+/** The seek bar: jumps to the time under the pointer (playback goes on). */
+const scrub = (value: number[] | undefined): void => {
+  const seconds = value?.[0];
+  if (seconds !== undefined) seek(Math.min(seconds, length.value));
+};
+
 watch(
   () => props.src,
   () => {
@@ -135,6 +143,14 @@ watch(
         {{ formatTimecode(current) }} / {{ formatTimecode(duration) }}
       </span>
     </div>
+    <Slider
+      :model-value="[Math.min(current, length)]"
+      :min="0"
+      :max="length"
+      :step="0.1"
+      aria-label="Seek"
+      @update:model-value="scrub"
+    />
     <FilmstripRange
       v-if="trimming"
       :model-value="[range[0], range[1]]"
