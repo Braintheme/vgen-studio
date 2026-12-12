@@ -9,6 +9,8 @@ Bigger agreed "later" items stay in `CLAUDE.md` ("Deferred").
 Bigger work with its own plan file:
 
 - [Remote access to the admin](plans/remote-access.md): a tunnel with a login, chunked uploads.
+- [Production mode on the Intel laptop](plans/production-mode.md): built images on the current data,
+  for a faster admin. Optional.
 
 ## Admin
 
