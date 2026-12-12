@@ -140,7 +140,12 @@ Media dialog (compose / project editor): clicking a photo / video slot opens it,
 tabs "Media library" (default) and "Upload files" (uploads land in the library, selected);
 stock tabs ("Pixabay"); filters by type (the slot's kind by default; "All types" shows the other kind greyed out), upload month, orientation (display size) and name; Shift-click selects a range (also on the Media page, `lib/range-select.ts`); numbered pages, and "Load more",
 after which the list grows on scroll ("Jump to latest" goes back to page 1). Dropping files on
-a slot still uploads at once.
+a slot still uploads at once. The corner button of a library tile ("Open file", here and on the
+Media page) opens the file large (`MediaPreviewDialog`, `useMediaPreview`): the photo or the video
+(`VideoTrimPlayer`, shared with the stock preview), previous / next over the files on screen,
+"Select" (a one-file slot: "Add to slot"). In a video slot with a range, "Part" picks the fragment
+with the slot's limits; it goes into the slot's range field when the file is added (no new file:
+`useComposeVideoRanges.prefill`, `startRange`).
 
 Media groups: named sets of library files (Media page: upload, select, "Create group"; "Upload to
 group" in an open group). The media dialog of every slot shows the groups with files of its kind:

@@ -68,3 +68,21 @@ export const shiftRange = (
   const round = (value: number): number => Number(value.toFixed(6));
   return [round(start), round(start + length)];
 };
+
+/**
+ * The fragment a video in a slot starts with: one picked in the media dialog (`pending`) wins;
+ * a newly picked video in a single slot starts from the top; otherwise the stored range is kept
+ * (within the limits).
+ */
+export const startRange = (input: {
+  readonly limits: VideoRangeLimits;
+  readonly preferredSec: number;
+  readonly current: VideoRangeValue | null;
+  readonly replaced: boolean;
+  readonly pending: VideoRangeValue | null;
+}): VideoRangeValue => {
+  const initial = initialVideoRange(input.limits, input.preferredSec);
+  if (input.pending) return clampVideoRange(input.pending, input.limits);
+  if (input.replaced) return initial;
+  return clampVideoRange(input.current ?? initial, input.limits);
+};

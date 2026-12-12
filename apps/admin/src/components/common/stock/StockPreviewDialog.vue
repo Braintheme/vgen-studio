@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { fragmentLabel, initialFragment, type FragmentRange } from '@/lib/stock';
 import type { StockTileView } from '@/lib/ui-types';
-import StockVideoPlayer from './StockVideoPlayer.vue';
+import VideoTrimPlayer from '@/components/common/VideoTrimPlayer.vue';
 
 type Mode = 'whole' | 'fragment';
 
@@ -110,7 +110,7 @@ onKeyStroke(['ArrowLeft', 'ArrowRight'], (event) => {
           :alt="tile.tags"
           class="mx-auto max-h-[65vh] w-auto rounded-md object-contain"
         />
-        <StockVideoPlayer
+        <VideoTrimPlayer
           v-else
           v-model:range="range"
           :src="tile.previewUrl"

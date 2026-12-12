@@ -53,6 +53,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   toggle: [id: string, range: boolean];
+  /** Opens a library file large. */
+  preview: [id: string];
   selectGroup: [groupId: string];
   browseGroup: [groupId: string | null];
   loadMore: [];
@@ -72,6 +74,8 @@ const orientation = defineModel<MediaOrientation | null>('orientation', { requir
 defineSlots<{
   /** A stock tab's content (search and results), supplied by the screen. */
   stock?: (props: { provider: StockProviderId }) => unknown;
+  /** Dialogs opened over this one (a library file's preview). */
+  overlay?: () => unknown;
 }>();
 
 const TABS: readonly { readonly id: PickerTab; readonly label: string }[] = [
@@ -165,6 +169,7 @@ const toLatest = (): void => {
             :loading="loading"
             :empty-title="`No ${nouns[1]} found`"
             @toggle="(id, range) => emit('toggle', id, range)"
+            @open="emit('preview', $event)"
           />
           <ListPaging
             v-if="tiles.length > 0"
@@ -195,6 +200,7 @@ const toLatest = (): void => {
           Add {{ selectedCount > 0 ? selectedCount : '' }}
         </Button>
       </DialogFooter>
+      <slot name="overlay" />
     </DialogContent>
   </Dialog>
 </template>

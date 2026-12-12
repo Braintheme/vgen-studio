@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FilmstripDto } from '@vgen/shared';
 import { Pause, Play } from '@lucide/vue';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import FilmstripRange from '@/components/common/FilmstripRange.vue';
@@ -7,16 +8,24 @@ import { formatTimecode } from '@/lib/format';
 import { clampFragment, initialFragment, type FragmentRange } from '@/lib/stock';
 
 /**
- * A stock video in the preview dialog. With `trimming` a range under the player picks the part
- * to import: playback then loops inside it, and moving a handle shows its frame.
+ * A video in a preview dialog (stock results, library files). With `trimming` a range under the
+ * player picks a part: playback then loops inside it, and moving a handle shows its frame.
  */
-const props = defineProps<{
-  src: string;
-  poster: string;
-  /** From the search, until the video's own length is known. */
-  durationSec: number;
-  trimming: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    src: string;
+    poster: string | null;
+    /** Known in advance (search, library), until the video's own length is known. */
+    durationSec: number;
+    trimming: boolean;
+    filmstrip?: FilmstripDto | null;
+    /** Keeps a changed range valid (default: a stock part, at least the minimum long). */
+    clamp?: (next: FragmentRange, previous: FragmentRange, durationSec: number) => FragmentRange;
+    /** The range a new video starts with (default: the first few seconds). */
+    initial?: (durationSec: number) => FragmentRange;
+  }>(),
+  { filmstrip: null, clamp: clampFragment, initial: initialFragment },
+);
 
 const range = defineModel<FragmentRange>('range', { required: true });
 
@@ -34,7 +43,7 @@ const onMeta = (): void => {
   const length = video.value?.duration;
   if (length === undefined || !Number.isFinite(length) || length <= 0) return;
   duration.value = length;
-  range.value = clampFragment([range.value[0], Math.min(range.value[1], length)], range.value, length);
+  range.value = props.clamp([range.value[0], Math.min(range.value[1], length)], range.value, length);
 };
 
 const onTime = (): void => {
@@ -63,7 +72,7 @@ const toggle = (): void => {
 
 const update = (next: [number, number]): void => {
   const previous = range.value;
-  const clamped = clampFragment(next, previous, duration.value);
+  const clamped = props.clamp(next, previous, duration.value);
   range.value = clamped;
   video.value?.pause();
   seek(clamped[0] !== previous[0] ? clamped[0] : clamped[1]);
@@ -76,7 +85,7 @@ watch(
   () => {
     duration.value = props.durationSec;
     current.value = 0;
-    range.value = initialFragment(props.durationSec);
+    range.value = props.initial(props.durationSec);
   },
 );
 watch(
@@ -94,7 +103,7 @@ watch(
         ref="video"
         :key="src"
         :src="src"
-        :poster="poster"
+        :poster="poster ?? undefined"
         class="mx-auto max-h-[55vh] w-full object-contain"
         preload="auto"
         playsinline
@@ -125,7 +134,7 @@ watch(
     <FilmstripRange
       v-if="trimming"
       :model-value="[range[0], range[1]]"
-      :filmstrip="null"
+      :filmstrip="filmstrip"
       :duration-sec="length"
       :playhead-sec="current"
       @update:model-value="update"

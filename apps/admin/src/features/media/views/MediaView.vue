@@ -2,6 +2,7 @@
 import DataTablePagination from '@/components/common/DataTablePagination.vue';
 import ErrorState from '@/components/common/ErrorState.vue';
 import MediaLibraryGrid from '@/components/common/MediaLibraryGrid.vue';
+import MediaPreviewDialog from '@/components/common/MediaPreviewDialog.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import StockBrowser from '@/components/common/stock/StockBrowser.vue';
 import StockPreviewDialog from '@/components/common/stock/StockPreviewDialog.vue';
@@ -36,6 +37,8 @@ const {
   error,
   retry,
   selection,
+  preview,
+  previewItem,
 } = library;
 const cleanup = useMediaCleanup(library);
 const { cleanupOpen, cleanupDays, cleanupPreview, cleanupBusy, deleting } = cleanup;
@@ -111,6 +114,21 @@ const { browser: stock, source: stockSource } = stockDialog;
     empty-title="No uploads"
     empty-description="Photos and videos you upload here or in a template show up here."
     @toggle="library.toggle"
+    @open="preview.open"
+  />
+
+  <MediaPreviewDialog
+    :item="previewItem"
+    :can-previous="preview.canPrevious.value"
+    :can-next="preview.canNext.value"
+    :trim="null"
+    :fragment="null"
+    :single="false"
+    :full="false"
+    @close="preview.close"
+    @step="preview.step"
+    @select="(id) => library.toggle(id)"
+    @add="(id) => library.toggle(id)"
   />
 
   <DataTablePagination

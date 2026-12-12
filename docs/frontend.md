@@ -141,6 +141,17 @@ form). `SchemaForm` takes `v-model:collapsed` (folded section ids); the compose 
 per template through `useCollapsedSections('compose:<templateId>')`, persisted by the `ui` store
 in `localStorage`.
 
+## Media preview
+
+A library tile's corner button opens the file large (`components/common/MediaPreviewDialog.vue`,
+presentational; `composables/useMediaPreview.ts` keeps which file is open and steps over the files
+on screen; `lib/media-preview.ts` maps a DTO to `MediaPreviewView`). The media dialog
+(`useMediaPicker`) adds the slot's fragment rules (`previewTrim`, from
+`useComposeVideoRanges.trimOf`) and a part per selected video; `confirm` hands the parts to
+`pick()`, which calls `useComposeVideoRanges.prefill` before placing the files, so a video just
+placed starts with its part instead of the default fragment (`startRange` in `lib/video-range.ts`).
+The Media page uses the same dialog without parts.
+
 ## One editor, two draft sources
 
 The compose screen (`features/compose/views/ComposeWorkspace.vue` + `useComposeScreen`) is the

@@ -16,6 +16,8 @@ defineProps<{
 const emit = defineEmits<{
   /** `range`: Shift was held (select from the last clicked file to this one). */
   toggle: [id: string, range: boolean];
+  /** Opens a file large (the media preview). */
+  open: [id: string];
 }>();
 
 const SKELETONS = 12;
@@ -37,6 +39,7 @@ const SKELETONS = 12;
       :key="tile.id"
       :tile="tile"
       @toggle="(id, range) => emit('toggle', id, range)"
+      @open="emit('open', $event)"
     />
   </div>
 </template>

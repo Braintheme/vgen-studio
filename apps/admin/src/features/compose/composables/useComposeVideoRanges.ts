@@ -10,13 +10,7 @@ import { computed, watch, type ComputedRef } from 'vue';
 import { slotIds } from '@/lib/slot-items';
 import { itemFields, type FieldSpec, type FormSectionSpec } from '@/lib/schema-form';
 import { valueAtPath } from '@/lib/utils';
-import {
-  clampVideoRange,
-  initialVideoRange,
-  isSameRange,
-  type VideoRangeLimits,
-  type VideoRangeValue,
-} from '@/lib/video-range';
+import { isSameRange, startRange, type VideoRangeLimits, type VideoRangeValue } from '@/lib/video-range';
 import type { DraftMedia } from '@/stores/compose-draft';
 import type { VideoRangeSource } from '@/features/compose/types';
 import type { SettingsValues } from './useComposeForm';
@@ -36,6 +30,13 @@ export interface ComposeVideoRangesDeps {
 export interface ComposeVideoRangesState {
   /** The video each `video-range` field trims, by field path (null while its slot is empty). */
   readonly sources: ComputedRef<Readonly<Record<string, VideoRangeSource | null>>>;
+  /**
+   * Fragments chosen in the media dialog (asset id -> fragment): the next time these videos land
+   * in a slot, they start with them instead of the default fragment.
+   */
+  readonly prefill: (fragments: ReadonlyMap<string, VideoRangeValue>) => void;
+  /** A slot's fragment rules (for the media dialog's trimmer), or null: the slot has no range. */
+  readonly trimOf: (slotKey: string) => { minSec: number; maxSec: number; preferredSec: number } | null;
 }
 
 const toSource = (asset: MediaAssetDto): VideoRangeSource => ({
@@ -129,6 +130,8 @@ export const useComposeVideoRanges = ({
     });
   };
   const targets = computed(() => template.mediaSlots.flatMap(targetsOf));
+  /** Fragments from the media dialog waiting for their videos to land in a slot. */
+  const pending = new Map<string, VideoRangeValue>();
 
   // Single slots keep their field (null while empty); items have one field per video.
   const sources = computed(() => {
@@ -154,12 +157,20 @@ export const useComposeVideoRanges = ({
           maxSec: target.rule.bounds.max,
         };
         const current = rangeAt(values, target.path);
-        const initial = initialVideoRange(limits, target.rule.preferredSec);
+        const placed = before.get(target.path) !== target.asset.id;
         // A newly picked video in a single slot (not the one restored with the draft) starts
-        // from the top; a list item's range travels with it.
-        const replaced =
-          !target.item && before.has(target.path) && before.get(target.path) !== target.asset.id;
-        const range = replaced ? initial : clampVideoRange(current ?? initial, limits);
+        // from the top; a list item's range travels with it. A fragment chosen in the media
+        // dialog wins for a video just placed here.
+        const replaced = !target.item && before.has(target.path) && placed;
+        const pendingRange = placed ? (pending.get(target.asset.id) ?? null) : null;
+        if (pendingRange) pending.delete(target.asset.id);
+        const range = startRange({
+          limits,
+          preferredSec: target.rule.preferredSec,
+          current,
+          replaced,
+          pending: pendingRange,
+        });
         if (!current || !isSameRange(current, range)) setFieldValue(target.path, range);
       }
     },
@@ -185,5 +196,17 @@ export const useComposeVideoRanges = ({
     { immediate: true },
   );
 
-  return { sources };
+  return {
+    sources,
+    prefill: (fragments) => {
+      pending.clear();
+      fragments.forEach((range, id) => pending.set(id, range));
+    },
+    trimOf: (slotKey) => {
+      const rule = rules.get(slotKey);
+      return rule
+        ? { minSec: rule.bounds.min, maxSec: rule.bounds.max, preferredSec: rule.preferredSec }
+        : null;
+    },
+  };
 };
