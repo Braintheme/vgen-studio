@@ -9,14 +9,17 @@ import {
 } from '@vgen/shared';
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { useDraftMediaUsage } from '@/composables/useDraftMediaUsage';
+import { useMediaPreview, type MediaPreviewState } from '@/composables/useMediaPreview';
 import { useNotify } from '@/composables/useNotify';
 import { useStockBrowser, type StockBrowserState } from '@/composables/useStockBrowser';
 import { SLOT_KIND_NOUNS } from '@/lib/media-kinds';
 import { orderByIds, toMediaTiles } from '@/lib/media-library';
+import { toMediaPreview } from '@/lib/media-preview';
 import { orderByName, pairOf } from '@/lib/media-pairs';
 import { rangeSelect } from '@/lib/range-select';
 import { DEFAULT_STOCK_PROVIDER, isStockProvider } from '@/lib/stock';
-import type { MediaTileView, StockTileView } from '@/lib/ui-types';
+import type { MediaPreviewView, MediaTileView, StockTileView } from '@/lib/ui-types';
+import { isNearRange, type SlotTrim, type VideoRangeValue } from '@/lib/video-range';
 import { useUploadMediaMutation } from '@/queries/media';
 import { useMediaGroupsQuery } from '@/queries/media-groups';
 import type { DraftMedia } from '@/stores/compose-draft';
@@ -64,6 +67,21 @@ export interface MediaPickerState {
   /** `range` (Shift): selects from the last clicked file to this one, as many as fit. */
   readonly toggle: (id: string, range?: boolean) => void;
   readonly confirm: () => void;
+  /** The file opened large (previous / next over the files on screen). */
+  readonly preview: MediaPreviewState;
+  readonly previewItem: ComputedRef<MediaPreviewView | null>;
+  /** The open slot's fragment rules (a video slot with a range), else null. */
+  readonly previewTrim: ComputedRef<SlotTrim | null>;
+  /** The part chosen for a selected video, if any. */
+  readonly fragmentOf: (id: string) => VideoRangeValue | null;
+  /** The slot takes one file: the preview adds it at once. */
+  readonly single: ComputedRef<boolean>;
+  /** No room left for one more file. */
+  readonly full: ComputedRef<boolean>;
+  /** From the preview: selects a file with its part, updates the part, or unselects the file. */
+  readonly selectFromPreview: (id: string, fragment: VideoRangeValue | null) => void;
+  /** From the preview of a one-file slot: adds the file (with its part) and closes the dialog. */
+  readonly addFromPreview: (id: string, fragment: VideoRangeValue | null) => void;
 }
 
 /**
@@ -74,12 +92,17 @@ export interface MediaPickerState {
 export const useMediaPicker = (
   template: TemplateDefinition,
   media: Readonly<Ref<DraftMedia>>,
-  pick: (slotKey: string, ids: readonly string[]) => void,
+  /** `fragments`: parts chosen in the preview for the picked videos (asset id -> part). */
+  pick: (slotKey: string, ids: readonly string[], fragments: ReadonlyMap<string, VideoRangeValue>) => void,
+  /** A slot's fragment rules, or null: the slot has no range. */
+  trimOf: (slotKey: string) => SlotTrim | null,
 ): MediaPickerState => {
   const open = ref(false);
   const slot = ref<MediaPickerSlot | null>(null);
   const tab = ref<PickerTab>('library');
   const selected = ref<readonly string[]>([]);
+  /** Parts chosen in the preview, by video id (only selected files count). */
+  const fragments = ref<ReadonlyMap<string, VideoRangeValue>>(new Map());
   const draftUsage = useDraftMediaUsage();
   const notify = useNotify();
   // A slot of photos and videos lists every file.
@@ -158,9 +181,45 @@ export const useMediaPicker = (
     return group ? group.items.filter((item) => !otherKind(item.kind)).map((item) => item.id) : [];
   };
 
+  const preview = useMediaPreview(() => items.value.map((item) => item.id));
+  // A file unselected anywhere (the grid, the preview) forgets its part.
+  watch(selected, (ids) => {
+    if ([...fragments.value.keys()].some((id) => !ids.includes(id))) {
+      fragments.value = new Map([...fragments.value].filter(([id]) => ids.includes(id)));
+    }
+  });
+  const fragmentOf = (id: string): VideoRangeValue | null =>
+    selected.value.includes(id) ? (fragments.value.get(id) ?? null) : null;
+  const setFragment = (id: string, fragment: VideoRangeValue | null): void => {
+    const next = new Map(fragments.value);
+    if (fragment) next.set(id, fragment);
+    else next.delete(id);
+    fragments.value = next;
+  };
+  const room = (): number => slot.value?.room ?? 0;
+  const single = computed(() => room() === 1);
+  const confirm = (): void => {
+    const target = slot.value;
+    if (target && selected.value.length > 0) {
+      // A pair goes in by file name (the original before its edit); a list in picking order.
+      const nameOf = (id: string): string => names.get(id) ?? '';
+      const chosen = new Map(
+        selected.value.flatMap((id) => {
+          const fragment = fragments.value.get(id);
+          return fragment ? [[id, fragment] as const] : [];
+        }),
+      );
+      pick(target.key, target.paired ? orderByName(selected.value, nameOf) : selected.value, chosen);
+    }
+    preview.close();
+    open.value = false;
+  };
+
   const show = (target: MediaPickerSlot): void => {
     slot.value = target;
     selected.value = [];
+    fragments.value = new Map();
+    preview.close();
     groupNote.value = null;
     tab.value = 'library';
     anchor = null;
@@ -288,14 +347,44 @@ export const useMediaPicker = (
         selected.value = [...selected.value, id];
       }
     },
-    confirm: () => {
-      const target = slot.value;
-      if (target && selected.value.length > 0) {
-        // A pair goes in by file name (the original before its edit); a list in picking order.
-        const nameOf = (id: string): string => names.get(id) ?? '';
-        pick(target.key, target.paired ? orderByName(selected.value, nameOf) : selected.value);
+    confirm,
+    preview,
+    previewItem: computed(() => {
+      const id = preview.openId.value;
+      const item = id === null ? undefined : items.value.find((candidate) => candidate.id === id);
+      if (!item) return null;
+      const view = toMediaPreview(item, selected.value.includes(item.id));
+      return otherKind(item.kind)
+        ? {
+            ...view,
+            disabledReason: `This slot takes ${slot.value ? SLOT_KIND_NOUNS[slot.value.kind][1] : 'other files'}`,
+          }
+        : view;
+    }),
+    previewTrim: computed(() => (slot.value ? trimOf(slot.value.key) : null)),
+    fragmentOf,
+    single,
+    full: computed(() => !single.value && selected.value.length >= room()),
+    selectFromPreview: (id, fragment) => {
+      const isSelected = selected.value.includes(id);
+      const stored = fragmentOf(id);
+      const same = stored === null || fragment === null ? stored === fragment : isNearRange(stored, fragment);
+      if (isSelected && same) {
+        selected.value = selected.value.filter((selectedId) => selectedId !== id);
+        setFragment(id, null);
+        return;
       }
-      open.value = false;
+      if (!isSelected) {
+        if (selected.value.length >= room()) return;
+        select([id]);
+      }
+      anchor = id;
+      setFragment(id, fragment);
+    },
+    addFromPreview: (id, fragment) => {
+      selected.value = [id];
+      fragments.value = new Map(fragment ? [[id, fragment]] : []);
+      confirm();
     },
   };
 };

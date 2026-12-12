@@ -1,5 +1,5 @@
 // UI types shared by components and composables (lowest layer, no Vue imports).
-import type { StockProviderId } from '@vgen/shared';
+import type { FilmstripDto, StockProviderId } from '@vgen/shared';
 
 export type ConfirmTone = 'default' | 'destructive';
 
@@ -42,6 +42,30 @@ export interface MediaTileView {
   readonly groupCount: number;
   /** Templates whose current draft holds the file. */
   readonly draftTemplates: readonly string[];
+  readonly selected: boolean;
+  /** Shown but not selectable (e.g. a video in a photo slot's dialog). */
+  readonly disabledReason?: string;
+}
+
+/** A library file opened large (the media preview): the photo, or the video with its trimmer. */
+export interface MediaPreviewView {
+  readonly id: string;
+  readonly kind: 'image' | 'video';
+  readonly name: string;
+  /** Photos: the ~1600 px preview (the original without one). */
+  readonly imageUrl: string | null;
+  readonly originalUrl: string;
+  /** Videos: the H.264 proxy (the original without one). */
+  readonly videoUrl: string | null;
+  readonly posterUrl: string | null;
+  /** Videos: 0 while unknown. */
+  readonly durationSec: number;
+  readonly filmstrip: FilmstripDto | null;
+  readonly sizeLabel: string;
+  /** "4000 × 3000", or null while unknown. */
+  readonly dimensionsLabel: string | null;
+  readonly dateLabel: string;
+  readonly durationLabel: string | null;
   readonly selected: boolean;
   /** Shown but not selectable (e.g. a video in a photo slot's dialog). */
   readonly disabledReason?: string;

@@ -1,10 +1,12 @@
 import type { MediaLibraryItemDto, MediaLibraryQuery } from '@vgen/shared';
 import { computed, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vue';
 import { useDraftMediaUsage } from '@/composables/useDraftMediaUsage';
+import { useMediaPreview, type MediaPreviewState } from '@/composables/useMediaPreview';
 import { formatBytes } from '@/lib/format';
 import { summarizeSelection, toMediaTiles, type SelectionSummary } from '@/lib/media-library';
+import { toMediaPreview } from '@/lib/media-preview';
 import { rangeSelect } from '@/lib/range-select';
-import type { MediaTileView } from '@/lib/ui-types';
+import type { MediaPreviewView, MediaTileView } from '@/lib/ui-types';
 import type { ApiRequestError } from '@/queries/errors';
 import { useMediaLibraryQuery } from '@/queries/media';
 import { MEDIA_PAGE_SIZE } from '@/features/media/constants';
@@ -36,6 +38,9 @@ export interface MediaLibraryState {
   readonly clearSelection: () => void;
   /** Selects these files (e.g. just uploaded), replacing the selection. */
   readonly selectOnly: (items: readonly MediaLibraryItemDto[]) => void;
+  /** The file opened large (previous / next over the page). */
+  readonly preview: MediaPreviewState;
+  readonly previewItem: ComputedRef<MediaPreviewView | null>;
 }
 
 /** The media page's list: filters, pages, draft usage and a selection kept across pages. */
@@ -95,6 +100,8 @@ export const useMediaLibrary = (): MediaLibraryState => {
     selected.value = next;
   };
 
+  const preview = useMediaPreview(() => items.value.map((item) => item.id));
+
   return {
     kind,
     groupId,
@@ -128,5 +135,11 @@ export const useMediaLibrary = (): MediaLibraryState => {
     selectOnly: (next) => {
       selected.value = new Map(next.map((item) => [item.id, item]));
     },
+    preview,
+    previewItem: computed(() => {
+      const id = preview.openId.value;
+      const item = id === null ? undefined : items.value.find((candidate) => candidate.id === id);
+      return item ? toMediaPreview(item, selected.value.has(item.id)) : null;
+    }),
   };
 };

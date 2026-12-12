@@ -160,15 +160,6 @@ export const useComposeScreen = (
     assets,
     ...media
   } = useMediaSlots(template, draft.media, setMedia, reportDraftFix, settings);
-  // The dialog also picks settings images (`image-asset`): `field:<path>` sets that field.
-  const picker = useMediaPicker(template, draft.media, (key, ids) => {
-    if (key.startsWith(FIELD_SLOT_PREFIX)) {
-      form.setFieldValue(key.slice(FIELD_SLOT_PREFIX.length), ids[0] ?? null);
-    } else {
-      media.pick(key, ids);
-    }
-  });
-  const settingsImages = useSettingsImages(template, settings, draft.media);
   const videoRanges = useComposeVideoRanges({
     template,
     sections: form.sections,
@@ -178,6 +169,22 @@ export const useComposeScreen = (
     media: draft.media,
     assets,
   });
+  // The dialog also picks settings images (`image-asset`): `field:<path>` sets that field. Parts
+  // chosen in its preview become the videos' fragments.
+  const picker = useMediaPicker(
+    template,
+    draft.media,
+    (key, ids, fragments) => {
+      if (key.startsWith(FIELD_SLOT_PREFIX)) {
+        form.setFieldValue(key.slice(FIELD_SLOT_PREFIX.length), ids[0] ?? null);
+      } else {
+        videoRanges.prefill(key, fragments);
+        media.pick(key, ids);
+      }
+    },
+    videoRanges.trimOf,
+  );
+  const settingsImages = useSettingsImages(template, settings, draft.media);
   const preview = useComposePreview({
     template,
     settings,

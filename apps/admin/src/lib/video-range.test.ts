@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampVideoRange, initialVideoRange, shiftRange } from './video-range';
+import { clampVideoRange, initialVideoRange, isNearRange, shiftRange, startRange } from './video-range';
 
 const limits = { durationSec: 40, minSec: 3, maxSec: 30 };
 
@@ -64,5 +64,36 @@ describe('shiftRange', () => {
 
   it('keeps a range as long as the video where it is', () => {
     expect(shiftRange([0, 30], 4, 30)).toEqual([0, 30]);
+  });
+});
+
+describe('startRange', () => {
+  const limits = { durationSec: 60, minSec: 2, maxSec: 10 };
+  it('takes a fragment picked in the media dialog, within the limits', () => {
+    const pending = { startSec: 5, endSec: 35 };
+    expect(startRange({ limits, preferredSec: 6, current: null, replaced: true, pending })).toEqual({
+      startSec: 5,
+      endSec: 15,
+    });
+  });
+
+  it('starts a replaced video from the top, keeps a stored range otherwise', () => {
+    const current = { startSec: 20, endSec: 26 };
+    expect(startRange({ limits, preferredSec: 6, current, replaced: true, pending: null })).toEqual({
+      startSec: 0,
+      endSec: 6,
+    });
+    expect(startRange({ limits, preferredSec: 6, current, replaced: false, pending: null })).toEqual(current);
+    expect(startRange({ limits, preferredSec: 6, current: null, replaced: false, pending: null })).toEqual({
+      startSec: 0,
+      endSec: 6,
+    });
+  });
+});
+
+describe('isNearRange', () => {
+  it('treats a part clamped to the proxy length as the same part', () => {
+    expect(isNearRange({ startSec: 2, endSec: 12.4 }, { startSec: 2, endSec: 12.3 })).toBe(true);
+    expect(isNearRange({ startSec: 2, endSec: 12.4 }, { startSec: 2.5, endSec: 12.4 })).toBe(false);
   });
 });
