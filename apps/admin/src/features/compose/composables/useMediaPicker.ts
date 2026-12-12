@@ -19,7 +19,7 @@ import { orderByName, pairOf } from '@/lib/media-pairs';
 import { rangeSelect } from '@/lib/range-select';
 import { DEFAULT_STOCK_PROVIDER, isStockProvider } from '@/lib/stock';
 import type { MediaPreviewView, MediaTileView, StockTileView } from '@/lib/ui-types';
-import type { VideoRangeValue } from '@/lib/video-range';
+import { isNearRange, type SlotTrim, type VideoRangeValue } from '@/lib/video-range';
 import { useUploadMediaMutation } from '@/queries/media';
 import { useMediaGroupsQuery } from '@/queries/media-groups';
 import type { DraftMedia } from '@/stores/compose-draft';
@@ -82,13 +82,6 @@ export interface MediaPickerState {
   readonly selectFromPreview: (id: string, fragment: VideoRangeValue | null) => void;
   /** From the preview of a one-file slot: adds the file (with its part) and closes the dialog. */
   readonly addFromPreview: (id: string, fragment: VideoRangeValue | null) => void;
-}
-
-/** A slot's fragment rules: shortest, longest and preferred length, seconds. */
-export interface SlotTrim {
-  readonly minSec: number;
-  readonly maxSec: number;
-  readonly preferredSec: number;
 }
 
 /**
@@ -374,7 +367,8 @@ export const useMediaPicker = (
     full: computed(() => !single.value && selected.value.length >= room()),
     selectFromPreview: (id, fragment) => {
       const isSelected = selected.value.includes(id);
-      const same = JSON.stringify(fragmentOf(id)) === JSON.stringify(fragment);
+      const stored = fragmentOf(id);
+      const same = stored === null || fragment === null ? stored === fragment : isNearRange(stored, fragment);
       if (isSelected && same) {
         selected.value = selected.value.filter((selectedId) => selectedId !== id);
         setFragment(id, null);

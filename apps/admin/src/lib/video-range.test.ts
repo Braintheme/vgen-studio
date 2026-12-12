@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampVideoRange, initialVideoRange, shiftRange, startRange } from './video-range';
+import { clampVideoRange, initialVideoRange, isNearRange, shiftRange, startRange } from './video-range';
 
 const limits = { durationSec: 40, minSec: 3, maxSec: 30 };
 
@@ -88,5 +88,12 @@ describe('startRange', () => {
       startSec: 0,
       endSec: 6,
     });
+  });
+});
+
+describe('isNearRange', () => {
+  it('treats a part clamped to the proxy length as the same part', () => {
+    expect(isNearRange({ startSec: 2, endSec: 12.4 }, { startSec: 2, endSec: 12.3 })).toBe(true);
+    expect(isNearRange({ startSec: 2, endSec: 12.4 }, { startSec: 2.5, endSec: 12.4 })).toBe(false);
   });
 });

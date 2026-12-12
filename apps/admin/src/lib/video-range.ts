@@ -13,6 +13,13 @@ export interface VideoRangeLimits {
   readonly maxSec: number;
 }
 
+/** A slot's fragment rules (the media dialog's trimmer): shortest, longest, preferred length. */
+export interface SlotTrim {
+  readonly minSec: number;
+  readonly maxSec: number;
+  readonly preferredSec: number;
+}
+
 /** Fragment times are stored with 0.1 s precision. */
 const round = (seconds: number): number => Math.round(seconds * 10) / 10;
 
@@ -86,3 +93,7 @@ export const startRange = (input: {
   if (input.replaced) return initial;
   return clampVideoRange(input.current ?? initial, input.limits);
 };
+
+/** Two fragments within `toleranceSec` of each other (a part clamped to the proxy's length). */
+export const isNearRange = (a: VideoRangeValue, b: VideoRangeValue, toleranceSec = 0.15): boolean =>
+  Math.abs(a.startSec - b.startSec) <= toleranceSec && Math.abs(a.endSec - b.endSec) <= toleranceSec;

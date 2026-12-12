@@ -14,14 +14,13 @@ import {
 } from '@/components/ui/dialog';
 import { fragmentLabel, type FragmentRange } from '@/lib/stock';
 import type { MediaPreviewView } from '@/lib/ui-types';
-import { clampVideoRange, initialVideoRange, type VideoRangeValue } from '@/lib/video-range';
-
-/** A slot's fragment rules: shortest, longest and preferred length, seconds. */
-export interface PreviewTrim {
-  readonly minSec: number;
-  readonly maxSec: number;
-  readonly preferredSec: number;
-}
+import {
+  clampVideoRange,
+  initialVideoRange,
+  isNearRange,
+  type SlotTrim,
+  type VideoRangeValue,
+} from '@/lib/video-range';
 
 /**
  * A library file opened large: the photo, or the video with a player. Previous / next (also
@@ -33,7 +32,7 @@ const props = defineProps<{
   canPrevious: boolean;
   canNext: boolean;
   /** The slot's fragment rules, or null: no part to choose (photos, the Media page). */
-  trim: PreviewTrim | null;
+  trim: SlotTrim | null;
   /** The part chosen for this file before, if any. */
   fragment: VideoRangeValue | null;
   /** The slot takes one file: the main button adds it at once. */
@@ -94,6 +93,9 @@ const open = computed({
 });
 
 const chosen = (): VideoRangeValue | null => (trimming.value ? toValue(range.value) : null);
+/** The same part, allowing for the clamp to the proxy's length (a few hundredths of a second). */
+const samePart = (a: VideoRangeValue | null, b: VideoRangeValue | null): boolean =>
+  a === null || b === null ? a === b : isNearRange(a, b);
 
 /** The main button: add at once (one file), or select / unselect. */
 const action = computed(() => {
@@ -102,8 +104,7 @@ const action = computed(() => {
   if (item.disabledReason) return { label: 'Select', disabled: true, selected: false };
   if (props.single) return { label: 'Add to slot', disabled: false, selected: false };
   // A selected file whose part changed: "Select" again updates the part.
-  const partChanged =
-    item.selected && canTrim.value && JSON.stringify(chosen()) !== JSON.stringify(props.fragment ?? null);
+  const partChanged = item.selected && canTrim.value && !samePart(chosen(), props.fragment);
   if (item.selected && !partChanged) return { label: 'Selected', disabled: false, selected: true };
   return {
     label: partChanged ? 'Update part' : 'Select',

@@ -43,7 +43,11 @@ const onMeta = (): void => {
   const length = video.value?.duration;
   if (length === undefined || !Number.isFinite(length) || length <= 0) return;
   duration.value = length;
-  range.value = props.clamp([range.value[0], Math.min(range.value[1], length)], range.value, length);
+  // A range made before the length was known (none stored): start as a new video does.
+  range.value =
+    range.value[1] <= range.value[0]
+      ? props.initial(length)
+      : props.clamp([range.value[0], Math.min(range.value[1], length)], range.value, length);
 };
 
 const onTime = (): void => {

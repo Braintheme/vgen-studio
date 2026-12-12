@@ -178,7 +178,7 @@ export const useComposeScreen = (
       if (key.startsWith(FIELD_SLOT_PREFIX)) {
         form.setFieldValue(key.slice(FIELD_SLOT_PREFIX.length), ids[0] ?? null);
       } else {
-        videoRanges.prefill(fragments);
+        videoRanges.prefill(key, fragments);
         media.pick(key, ids);
       }
     },
