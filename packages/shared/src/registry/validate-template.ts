@@ -41,7 +41,11 @@ export const assertValidTemplate = (template: TemplateDefinition, engine?: Engin
     if (!group) continue;
     if (!multiple) {
       problems.push(`media slot "${slot.key}": a group needs a list slot (multiple)`);
-    } else if (group.size < 2 || multiple.min % group.size !== 0 || multiple.max % group.size !== 0) {
+    } else if (group.size < 2 || multiple.max % group.size !== 0) {
+      problems.push(`media slot "${slot.key}": min and max must be multiples of the group size (>= 2)`);
+    } else if (!slot.groupWhen && multiple.min % group.size !== 0) {
+      // A conditional group may take fewer items while it is off (whole groups are checked with
+      // the settings while it is on).
       problems.push(`media slot "${slot.key}": min and max must be multiples of the group size (>= 2)`);
     }
     if (group.labels.length !== group.size) {

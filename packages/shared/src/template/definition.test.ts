@@ -117,6 +117,31 @@ describe('a slot with groupWhen', () => {
       assertValidTemplate(template);
     }).not.toThrow();
   });
+
+  it('may take a single item while it is off, whole groups while it is on', () => {
+    const single = { ...slot, required: false, multiple: { min: 1, max: 6 } } as const;
+    const loose = defineTemplate({
+      id: 'grouped-loose',
+      engine: 'fixture',
+      version: '1.0.0',
+      name: 'Grouped',
+      description: 'Test template',
+      mediaSlots: [single],
+      duration: { default: 10, min: 5, max: 20 },
+      texts: {},
+      params: { mode: z.enum(['pairs', 'photos']).default('pairs') },
+      posterFrame: () => 0,
+    });
+    expect(() => {
+      assertValidTemplate(loose);
+    }).not.toThrow();
+    expect(() => {
+      assertValidTemplate({ ...loose, mediaSlots: [{ ...single, groupWhen: undefined }] });
+    }).toThrow(/multiples of the group size/);
+    const one = { media: { photos: [ASSET_A] } };
+    expect(parseTemplateProps(loose, { ...one, params: { mode: 'photos' } }).success).toBe(true);
+    expect(parseTemplateProps(loose, { ...one, params: { mode: 'pairs' } }).success).toBe(false);
+  });
 });
 
 describe('defineTemplate', () => {

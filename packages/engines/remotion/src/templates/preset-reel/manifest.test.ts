@@ -114,6 +114,7 @@ describe('preset-reel finale photos', () => {
     const params = { photoSet: 'pairs' };
     expect(parse({ media: { ...base, photos: [ASSET, OTHER, ASSET, OTHER] }, params }).success).toBe(true);
     expect(parse({ media: { ...base, photos: [ASSET, OTHER, ASSET] }, params }).success).toBe(false);
+    expect(parse({ media: { ...base, photos: [ASSET] }, params }).success).toBe(false);
     expect(parse({ media: base, params }).success).toBe(false);
   });
 
@@ -123,6 +124,12 @@ describe('preset-reel finale photos', () => {
       params: { photoSet: 'photos' },
     });
     expect(result.success).toBe(true);
+  });
+
+  it('takes a single photo', () => {
+    const params = { photoSet: 'photos' };
+    expect(parse({ media: { ...base, photos: [ASSET] }, params }).success).toBe(true);
+    expect(parse({ media: base, params }).success).toBe(false);
   });
 
   it('gives one card item per pair or per photo', () => {

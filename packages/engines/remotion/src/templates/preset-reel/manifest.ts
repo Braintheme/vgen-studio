@@ -80,7 +80,7 @@ const slider = (title: string, min: number, max: number, value: number, step: nu
 export const presetReelTemplate = defineTemplate({
   id: 'preset-reel',
   engine: 'remotion',
-  version: '1.15.0',
+  version: '1.15.1',
   name: 'Preset Reel',
   // Gallery card (admin static file; regenerate from fixture renders when the look changes).
   thumbnailUrl: '/template-previews/preset-reel.jpg',
@@ -127,7 +127,8 @@ export const presetReelTemplate = defineTemplate({
       required: false,
       requiredWhen: { field: 'params.photoSet', equals: ['pairs', 'photos'] },
       description: 'Pairs: before, after, before, after… (sorted by name). Photos: in this order.',
-      multiple: { min: 2, max: 20 },
+      // One photo is enough for photos only; pairs need whole groups of two (checked with the settings).
+      multiple: { min: 1, max: 20 },
       group: { size: 2, labels: ['Before', 'After'] },
       groupWhen: { field: 'params.photoSet', equals: ['pairs'] },
     },
