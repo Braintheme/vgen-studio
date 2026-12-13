@@ -169,8 +169,10 @@ make auto-update-run     # check once, now
 make auto-update-off     # stop and remove the agent
 ```
 
-Log: `~/Library/Logs/vgen-auto-update.log`. The agent runs in the logged-in user's session (it
-needs Docker / OrbStack running). Not for the development laptop.
+Log: `~/Library/Logs/vgen-auto-update.log`. An update writes `update: <old> -> <new>`, one
+`run: make ...` line per step and `done: now at <commit>`; a failed step writes `error: ...`, and
+`make auto-update-status` then shows a non-zero `last exit code`. The agent runs in the logged-in
+user's session (it needs Docker / OrbStack running). Not for the development laptop.
 
 ## Commands
 
