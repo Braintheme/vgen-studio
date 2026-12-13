@@ -174,13 +174,15 @@ export const useComposeScreen = (
   const picker = useMediaPicker(
     template,
     draft.media,
-    (key, ids, fragments) => {
+    (key, ids, fragments, replaceIndex) => {
       if (key.startsWith(FIELD_SLOT_PREFIX)) {
         form.setFieldValue(key.slice(FIELD_SLOT_PREFIX.length), ids[0] ?? null);
-      } else {
-        videoRanges.prefill(key, fragments);
-        media.pick(key, ids);
+        return;
       }
+      videoRanges.prefill(key, fragments);
+      const [first] = ids;
+      if (replaceIndex !== null && first !== undefined) media.replaceAt(key, replaceIndex, first);
+      else media.pick(key, ids);
     },
     videoRanges.trimOf,
   );

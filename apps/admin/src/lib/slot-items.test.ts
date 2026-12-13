@@ -22,6 +22,18 @@ describe('reorderItemSettings', () => {
     ]);
   });
 
+  it("gives a file put in the place of another (a replace) that file's entry", () => {
+    expect(reorderItemSettings(['a', 'b', 'c'], ['a', 'x', 'c'], entries, BLANK, 1)).toEqual([
+      { text: 'a' },
+      { text: 'b' },
+      { text: 'c' },
+    ]);
+  });
+
+  it('gives a blank to a new file in the place of another when it is not a replace', () => {
+    expect(reorderItemSettings(['a', 'b'], ['x', 'y'], entries, BLANK)).toEqual([{ text: '' }, { text: '' }]);
+  });
+
   it('fills entries missing from a short array', () => {
     expect(reorderItemSettings(['a', 'b'], ['b', 'a'], [{ text: 'a' }], BLANK)).toEqual([
       { text: '' },

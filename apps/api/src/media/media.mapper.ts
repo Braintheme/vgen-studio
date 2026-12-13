@@ -48,6 +48,8 @@ export const toMediaDto = (asset: MediaAssetEntity): MediaAssetDto => ({
   height: asset.height,
   durationSec: asset.durationSec,
   createdAt: asset.createdAt.toISOString(),
+  capturedAt: asset.capturedAt?.toISOString() ?? null,
+  capturedOn: asset.capturedOn,
   url: mediaFileUrl(asset.id),
   previewUrl: variantUrl(asset, 'previewKey', 'preview'),
   thumbUrl: variantUrl(asset, 'thumbKey', 'thumb'),

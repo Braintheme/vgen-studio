@@ -110,6 +110,10 @@ seed: ## Seed default style presets and music (from ./seed)
 media-thumbnails: ## Add grid thumbnails to photos / videos uploaded before they existed (safe to rerun)
 	$(COMPOSE) run --rm $(TOOLS) pnpm --filter @vgen/api thumbnails
 
+.PHONY: media-capture-dates
+media-capture-dates: ## Read the date taken of photos / videos uploaded before it was read (safe to rerun)
+	$(COMPOSE) run --rm $(TOOLS) pnpm --filter @vgen/api capture-dates
+
 ##@ Development
 
 .PHONY: fake-on

@@ -3,9 +3,9 @@ import {
   MediaAssetDtoSchema,
   MediaCleanupResponseSchema,
   MediaLibraryPageSchema,
-  MediaMonthsSchema,
-  type MediaMonths,
-  type MediaMonthsQuery,
+  MediaDaysSchema,
+  type MediaDays,
+  type MediaDaysQuery,
   type BulkDeleteMediaResponse,
   type MediaCleanupRequest,
   type MediaCleanupResponse,
@@ -35,9 +35,9 @@ export const mediaApi = {
   list: (query: MediaLibraryQuery, options: RequestOptions = {}): Promise<MediaLibraryPage> =>
     getJson(MediaLibraryPageSchema, '/media', { params: query, signal: options.signal }),
 
-  /** The months that have uploads (newest first), for the date filter. */
-  months: (query: MediaMonthsQuery, options: RequestOptions = {}): Promise<MediaMonths> =>
-    getJson(MediaMonthsSchema, '/media/months', { params: query, signal: options.signal }),
+  /** The days photos / videos were taken on (oldest first), for the date filter's calendar. */
+  days: (query: MediaDaysQuery, options: RequestOptions = {}): Promise<MediaDays> =>
+    getJson(MediaDaysSchema, '/media/days', { params: query, signal: options.signal }),
 
   removeMany: (ids: readonly string[]): Promise<BulkDeleteMediaResponse> =>
     postJson(BulkDeleteMediaResponseSchema, '/media/bulk-delete', { ids }),

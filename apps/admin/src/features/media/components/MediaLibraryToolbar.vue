@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import type { MediaLibraryQuery } from '@vgen/shared';
+import type { MediaDays, MediaLibraryQuery } from '@vgen/shared';
+import type { DayRange } from '@/lib/day-range';
 import { Sparkles } from '@lucide/vue';
+import TakenDateFilter from '@/components/common/TakenDateFilter.vue';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -9,6 +11,8 @@ import type { LibraryKindFilter } from '@/features/media/types';
 
 defineProps<{
   totalLabel: string;
+  /** Days with files taken on them; `null` hides the date filter (group cards). */
+  takenDays: readonly MediaDays[number][] | null;
 }>();
 
 const emit = defineEmits<{
@@ -16,6 +20,7 @@ const emit = defineEmits<{
 }>();
 const kind = defineModel<LibraryKindFilter>('kind', { required: true });
 const sort = defineModel<MediaLibraryQuery['sort']>('sort', { required: true });
+const taken = defineModel<DayRange | null>('taken', { required: true });
 
 const isKind = (value: unknown): value is LibraryKindFilter =>
   KIND_OPTIONS.some((option) => option.value === value);
@@ -46,6 +51,7 @@ const isSort = (value: unknown): value is MediaLibraryQuery['sort'] =>
         </SelectItem>
       </SelectContent>
     </Select>
+    <TakenDateFilter v-if="takenDays" v-model="taken" :days="takenDays" />
     <span class="text-sm text-muted-foreground tabular-nums">{{ totalLabel }}</span>
     <Button variant="outline" class="ml-auto" @click="emit('cleanup')"> <Sparkles /> Clean up unused </Button>
   </div>

@@ -1,5 +1,6 @@
 import {
   MEDIA_GROUP_LIMIT,
+  type MediaDays,
   type MediaLibraryItemDto,
   type MediaLibraryQuery,
   type MediaOrientation,
@@ -9,8 +10,8 @@ import { refDebounced } from '@vueuse/core';
 import { computed, ref, type ComputedRef, type Ref } from 'vue';
 import { usePagingMode } from '@/composables/usePagingMode';
 import { uniqueById } from '@/lib/media-library';
-import { useMediaLibraryInfiniteQuery, useMediaLibraryQuery, useMediaMonthsQuery } from '@/queries/media';
-import type { PickerOption } from '@/features/compose/types';
+import type { DayRange } from '@/lib/day-range';
+import { useMediaDaysQuery, useMediaLibraryInfiniteQuery, useMediaLibraryQuery } from '@/queries/media';
 import type { ListPagingMode } from '@/lib/ui-types';
 
 /** Files per page of the picker (a dialog: smaller than the media page). */
@@ -18,22 +19,18 @@ const PAGE_SIZE = 30;
 /** Wait for a pause in typing before searching. */
 const SEARCH_DEBOUNCE_MS = 300;
 
-const MONTH_FORMAT = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-
-/** `2026-11` -> `November 2026`. */
-const monthLabel = (month: string): string => MONTH_FORMAT.format(new Date(`${month}-01T00:00:00Z`));
-
 export interface LibraryBrowserState {
   readonly search: Ref<string>;
   /** The slot's kind by default; `all` shows the other kind too (not selectable). */
   readonly kind: Ref<PickerKindFilter>;
-  /** `null`: all dates. */
-  readonly month: Ref<string | null>;
+  /** The date taken filter; `null`: any date. */
+  readonly taken: Ref<DayRange | null>;
   /** `null`: any shape. */
   readonly orientation: Ref<MediaOrientation | null>;
   /** The open media group (only its files, all on one page), or `null`: the whole library. */
   readonly group: Ref<string | null>;
-  readonly months: ComputedRef<readonly PickerOption[]>;
+  /** Days with files taken on them, for the date filter's calendar. */
+  readonly takenDays: ComputedRef<MediaDays>;
   /** Pages (numbered) until "Load more"; then the list grows as it scrolls. */
   readonly paging: Ref<ListPagingMode>;
   readonly page: Ref<number>;
@@ -53,7 +50,7 @@ export interface LibraryBrowserState {
 }
 
 /**
- * Browsing the media library in a dialog: filters (name, month, shape), numbered pages, and
+ * Browsing the media library in a dialog: filters (name, date taken, shape), numbered pages, and
  * "Load more", after which the next pages load on scroll.
  */
 export const useLibraryBrowser = (
@@ -64,7 +61,7 @@ export const useLibraryBrowser = (
   const search = ref('');
   const kindFilter = ref<PickerKindFilter>(kind());
   const searchQuery = refDebounced(search, SEARCH_DEBOUNCE_MS);
-  const month = ref<string | null>(null);
+  const taken = ref<DayRange | null>(null);
   const orientation = ref<MediaOrientation | null>(null);
   const group = ref<string | null>(null);
   // A group holds at most MEDIA_GROUP_LIMIT files: one page shows all of them.
@@ -74,7 +71,7 @@ export const useLibraryBrowser = (
     sort: 'newest' as const,
     ...(kindFilter.value === 'all' ? {} : { kind: kindFilter.value }),
     ...(searchQuery.value.trim() ? { search: searchQuery.value.trim() } : {}),
-    ...(month.value ? { month: month.value } : {}),
+    ...(taken.value ? { takenFrom: taken.value.from, takenTo: taken.value.to } : {}),
     ...(orientation.value ? { orientation: orientation.value } : {}),
     ...(group.value ? { groupId: group.value } : {}),
   }));
@@ -96,8 +93,12 @@ export const useLibraryBrowser = (
     fetching: () => scrollQuery.isFetchingNextPage.value,
     fetchNext: () => void scrollQuery.fetchNextPage(),
   });
-  const monthsQuery = useMediaMonthsQuery(
-    () => (kindFilter.value === 'all' ? {} : { kind: kindFilter.value }),
+  // The calendar marks the days of the files listed: the type and the open group count.
+  const daysQuery = useMediaDaysQuery(
+    () => ({
+      ...(kindFilter.value === 'all' ? {} : { kind: kindFilter.value }),
+      ...(group.value ? { groupId: group.value } : {}),
+    }),
     enabled,
   );
   const total = computed(() =>
@@ -107,15 +108,10 @@ export const useLibraryBrowser = (
   return {
     search,
     kind: kindFilter,
-    month,
+    taken,
     orientation,
     group,
-    months: computed(() =>
-      (monthsQuery.data.value ?? []).map((entry) => ({
-        value: entry.month,
-        label: `${monthLabel(entry.month)} (${String(entry.count)})`,
-      })),
-    ),
+    takenDays: computed(() => daysQuery.data.value ?? []),
     paging,
     page,
     pageCount: computed(() => Math.max(1, Math.ceil(total.value / pageSize.value))),
@@ -135,7 +131,7 @@ export const useLibraryBrowser = (
     reset: () => {
       kindFilter.value = kind();
       search.value = '';
-      month.value = null;
+      taken.value = null;
       orientation.value = null;
       group.value = null;
       toLatest();

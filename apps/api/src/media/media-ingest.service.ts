@@ -152,8 +152,16 @@ export class MediaIngestService {
       width: info.width,
       height: info.height,
       durationSec: null,
+      capturedAt: info.capture?.at ?? null,
+      capturedOn: info.capture?.day ?? null,
       checksum: await sha256(file.path),
-      meta: { previewKey, thumbKey, colorSpace: info.colorSpace, hasIccProfile: info.hasIccProfile },
+      meta: {
+        captureChecked: true,
+        previewKey,
+        thumbKey,
+        colorSpace: info.colorSpace,
+        hasIccProfile: info.hasIccProfile,
+      },
     });
   }
 
@@ -221,8 +229,10 @@ export class MediaIngestService {
         width: info.width,
         height: info.height,
         durationSec: info.durationSec,
+        capturedAt: info.capture?.at ?? null,
+        capturedOn: info.capture?.day ?? null,
         checksum: await sha256(file.path),
-        meta: { ...derived, codec: info.codec, fps: info.fps, hasAudio: info.hasAudio },
+        meta: { ...derived, captureChecked: true, codec: info.codec, fps: info.fps, hasAudio: info.hasAudio },
       });
     } finally {
       await rm(work, { recursive: true, force: true });

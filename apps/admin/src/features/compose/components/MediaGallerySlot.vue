@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownAZ, ArrowLeftRight, ChevronLeft, ChevronRight, Plus, X } from '@lucide/vue';
+import { ArrowDownAZ, ArrowLeftRight, ChevronLeft, ChevronRight, Plus, Replace, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FileDropzone from '@/components/common/FileDropzone.vue';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,8 @@ import { Progress } from '@/components/ui/progress';
 import type { MediaSlotView } from '@/features/compose/types';
 
 /**
- * A list slot (e.g. screenshots): thumbnails in order, drag or arrows to reorder, add more.
+ * A list slot (e.g. screenshots): thumbnails in order, drag or arrows to reorder, add more,
+ * replace one (hover: the button at the top centre).
  * Grouped slots (before/after pairs) label each item with its group and position.
  */
 const props = defineProps<{
@@ -17,6 +18,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   upload: [files: File[]];
   remove: [index: number];
+  /** Opens the media dialog to put another file in this item's place. */
+  replace: [index: number];
   move: [from: number, to: number];
   browse: [];
   sort: [];
@@ -87,14 +90,26 @@ const onDrop = (index: number): void => {
           :alt="`${mediaSlot.label} ${index + 1}`"
           class="size-full object-contain"
         />
-        <span class="absolute top-1 left-1 rounded bg-background/80 px-1.5 text-xs tabular-nums">{{
-          itemLabel(index)
-        }}</span>
+        <span
+          class="absolute top-1 left-1 rounded bg-background/80 px-1.5 text-xs tabular-nums group-hover:opacity-0"
+          >{{ itemLabel(index) }}</span
+        >
         <span
           v-if="group"
           class="absolute inset-x-0 bottom-0 truncate bg-background/70 px-1 text-[10px] group-hover:opacity-0"
           >{{ asset.originalName }}</span
         >
+        <Button
+          variant="secondary"
+          size="icon"
+          class="absolute top-1 left-1/2 size-6 -translate-x-1/2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          :aria-label="`Replace ${mediaSlot.label.toLowerCase()} ${index + 1}`"
+          title="Replace"
+          :disabled="uploading"
+          @click="emit('replace', index)"
+        >
+          <Replace />
+        </Button>
         <Button
           variant="secondary"
           size="icon"

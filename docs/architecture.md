@@ -192,6 +192,19 @@ many at a time: library grids, the media dialog, gallery slots, groups, project 
 before thumbnails existed get them with `make media-thumbnails` (idempotent); until then the admin
 falls back to the preview.
 
+**Date taken**: photos and videos store when they were taken (`captured_at`, and `captured_on`,
+the local day of the shoot, indexed), read at upload by `@vgen/media` (`capture.ts`, no extra
+dependency: a small EXIF reader over sharp's `metadata().exif`, and ffprobe's container tags).
+Photos: `DateTimeOriginal` (or `DateTimeDigitized`) with `OffsetTimeOriginal`; never `DateTime`
+(the export time). Videos: `com.apple.quicktime.creationdate` (local time with its zone), else
+`creation_time` (UTC, so the UTC day: an exported clip gets its export day; a clip without a zone
+shot after midnight local time east of UTC lands on the day before). The `taken` sort orders by
+the local day, then by `captured_at`. Files without a date (screenshots,
+most stock files) keep `null`: a date range leaves them out, the `taken` sort puts them last.
+Files uploaded earlier: `make media-capture-dates` (copies each original to a temp folder, reads
+its metadata, marks it `meta.captureChecked`; idempotent). `GET /media/days` gives the days with
+counts (per kind and group) for the admin's calendar.
+
 **Media groups** (`media_group` + `media_group_item`, `/media-groups`): named sets of library files
 the owner makes on the Media page (upload, select, "Create group"; an open group has "Upload to
 group"; rename, add, remove, delete — deleting a group keeps its files, deleting a file drops it

@@ -62,6 +62,8 @@ export interface MediaPickerState {
   /** Whether the slot can take files from the library (photos and videos only). */
   readonly canBrowse: (slotKey: string) => boolean;
   readonly openFor: (slotKey: string) => void;
+  /** Opens the dialog to replace one item of a list slot with one file. */
+  readonly openForReplace: (slotKey: string, index: number) => void;
   /** Opens the dialog for a settings image (`image-asset`): one photo, picked as `field:<path>`. */
   readonly openForField: (path: string, label: string) => void;
   /** `range` (Shift): selects from the last clicked file to this one, as many as fit. */
@@ -92,8 +94,16 @@ export interface MediaPickerState {
 export const useMediaPicker = (
   template: TemplateDefinition,
   media: Readonly<Ref<DraftMedia>>,
-  /** `fragments`: parts chosen in the preview for the picked videos (asset id -> part). */
-  pick: (slotKey: string, ids: readonly string[], fragments: ReadonlyMap<string, VideoRangeValue>) => void,
+  /**
+   * `fragments`: parts chosen in the preview for the picked videos (asset id -> part);
+   * `replaceIndex`: the list item the one picked file replaces, or `null`: the files are added.
+   */
+  pick: (
+    slotKey: string,
+    ids: readonly string[],
+    fragments: ReadonlyMap<string, VideoRangeValue>,
+    replaceIndex: number | null,
+  ) => void,
   /** A slot's fragment rules, or null: the slot has no range. */
   trimOf: (slotKey: string) => SlotTrim | null,
 ): MediaPickerState => {
@@ -209,7 +219,12 @@ export const useMediaPicker = (
           return fragment ? [[id, fragment] as const] : [];
         }),
       );
-      pick(target.key, target.paired ? orderByName(selected.value, nameOf) : selected.value, chosen);
+      pick(
+        target.key,
+        target.paired ? orderByName(selected.value, nameOf) : selected.value,
+        chosen,
+        target.replaceIndex,
+      );
     }
     preview.close();
     open.value = false;
@@ -315,10 +330,30 @@ export const useMediaPicker = (
         kind: definition.kind,
         room: definition.multiple ? Math.max(0, definition.multiple.max - used) : paired ? 2 : 1,
         paired,
+        replaceIndex: null,
+      });
+    },
+    openForReplace: (slotKey, index) => {
+      const definition = template.mediaSlots.find((candidate) => candidate.key === slotKey);
+      if (!definition) return;
+      show({
+        key: slotKey,
+        label: `Replace ${definition.label.toLowerCase()} ${String(index + 1)}`,
+        kind: definition.kind,
+        room: 1,
+        paired: false,
+        replaceIndex: index,
       });
     },
     openForField: (path, label) => {
-      show({ key: `${FIELD_SLOT_PREFIX}${path}`, label, kind: 'image', room: 1, paired: false });
+      show({
+        key: `${FIELD_SLOT_PREFIX}${path}`,
+        label,
+        kind: 'image',
+        room: 1,
+        paired: false,
+        replaceIndex: null,
+      });
     },
     toggle: (id, range = false) => {
       const room = slot.value?.room ?? 0;

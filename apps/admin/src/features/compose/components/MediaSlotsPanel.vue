@@ -17,6 +17,7 @@ const emit = defineEmits<{
   upload: [slotKey: string, files: File[]];
   clear: [slotKey: string];
   remove: [slotKey: string, index: number];
+  replace: [slotKey: string, index: number];
   move: [slotKey: string, from: number, to: number];
   sort: [slotKey: string];
   swap: [slotKey: string, index: number];
@@ -49,6 +50,7 @@ const emit = defineEmits<{
             :media-slot="slot"
             @upload="emit('upload', slot.key, $event)"
             @remove="(index) => emit('remove', slot.key, index)"
+            @replace="(index) => emit('replace', slot.key, index)"
             @move="(from, to) => emit('move', slot.key, from, to)"
             @browse="emit('browse', slot.key)"
             @sort="emit('sort', slot.key)"

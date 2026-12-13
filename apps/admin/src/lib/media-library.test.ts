@@ -13,6 +13,8 @@ const item = (id: string, overrides: Partial<MediaLibraryItemDto> = {}): MediaLi
   height: 10,
   durationSec: null,
   createdAt: '2026-10-10T10:00:00.000Z',
+  capturedAt: null,
+  capturedOn: null,
   url: `/api/v1/media/${id}/file`,
   previewUrl: null,
   thumbUrl: null,

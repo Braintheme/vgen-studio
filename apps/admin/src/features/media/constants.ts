@@ -17,4 +17,5 @@ export const SORT_OPTIONS: readonly SelectOption<MediaLibraryQuery['sort']>[] = 
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'largest', label: 'Largest first' },
+  { value: 'taken', label: 'Date taken' },
 ];

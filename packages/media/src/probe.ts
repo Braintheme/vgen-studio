@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { z } from 'zod';
+import { exifCaptureTime, type CaptureTime } from './capture.js';
 import { run } from './process.js';
 
 export interface ImageInfo {
@@ -9,6 +10,8 @@ export interface ImageInfo {
   readonly format: string;
   readonly colorSpace: string;
   readonly hasIccProfile: boolean;
+  /** When the photo was taken (EXIF), `null` when it does not say. */
+  readonly capture: CaptureTime | null;
 }
 
 /** Image metadata with EXIF orientation taken into account. */
@@ -22,6 +25,7 @@ export const probeImage = async (input: string | Buffer): Promise<ImageInfo> => 
     format: meta.format,
     colorSpace: meta.space,
     hasIccProfile: Boolean(meta.icc),
+    capture: exifCaptureTime(meta.exif),
   };
 };
 

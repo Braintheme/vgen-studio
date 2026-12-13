@@ -139,14 +139,24 @@ matching, fragments, horizon and titles). It creates projects; the owner reviews
 
 Media dialog (compose / project editor): clicking a photo / video slot opens it, WordPress-like:
 tabs "Media library" (default) and "Upload files" (uploads land in the library, selected);
-stock tabs ("Pixabay"); filters by type (the slot's kind by default; "All types" shows the other kind greyed out), upload month, orientation (display size) and name; Shift-click selects a range (also on the Media page, `lib/range-select.ts`); numbered pages, and "Load more",
-after which the list grows on scroll ("Jump to latest" goes back to page 1). Dropping files on
-a slot still uploads at once. The corner button of a library tile ("Open file", here and on the
+stock tabs ("Pixabay"); filters by type (the slot's kind by default; "All types" shows the other kind greyed out), date taken (a calendar, `TakenDateFilter.vue`: days with files dotted, a click picks a day, a second one a range; files without a date are left out), orientation (display size) and name; Shift-click selects a range (also on the Media page, `lib/range-select.ts`); numbered pages, and "Load more",
+after which the list grows on scroll ("Jump to latest" goes back to page 1; the Media page pages
+the same way, `MediaPaging.vue`). Dropping files on a slot still uploads at once. A list slot's
+item has a "Replace" button (hover, top centre): the dialog picks one file for that place
+(`openForReplace`); the item keeps its position and its item settings (`reorderItemSettings`). The corner button of a library tile ("Open file", here and on the
 Media page) opens the file large (`MediaPreviewDialog`, `useMediaPreview`): the photo or the video
 (`VideoTrimPlayer`, shared with the stock preview), previous / next over the files on screen,
 "Select" (a one-file slot: "Add to slot"). In a video slot with a range, "Part" picks the fragment
 with the slot's limits; it goes into the slot's range field when the file is added (no new file:
 `useComposeVideoRanges.prefill`, `startRange`).
+
+Date taken: `media_asset.captured_at` / `captured_on` (the local day of the shoot), read on upload
+(`packages/media/src/capture.ts`: photos EXIF `DateTimeOriginal` + `OffsetTimeOriginal`, videos
+`com.apple.quicktime.creationdate`, else `creation_time`: an exported clip gets its export day);
+older files: `make media-capture-dates` (once per machine). The Media page and the media dialog
+filter by it (`takenFrom` / `takenTo`, `GET /media/days` for the calendar) and sort by it
+(`taken`). The Media page keeps its view, sort, group, date range and page in the URL
+(`lib/media-library-url.ts`, `useMediaLibraryUrl`).
 
 Media groups: named sets of library files (Media page: upload, select, "Create group"; "Upload to
 group" in an open group). The media dialog of every slot shows the groups with files of its kind:
@@ -214,6 +224,7 @@ make admin-check                 # every admin page in headless Chrome, fails on
 make lint / make test / make test-e2e / make check-jitter
 make seed                        # default preset per template, music from ./seed
 make media-thumbnails            # grid thumbnails for older uploads (idempotent)
+make media-capture-dates         # date taken of older uploads (idempotent)
 make studio                      # Remotion Studio :3801
 make demo args="--template=before-after-card --effects=split-slider --frames=0,100 --png"
 make demo args="--template=preset-reel --clip=/app/<video>.mp4 --screens=/app/<dir>"
