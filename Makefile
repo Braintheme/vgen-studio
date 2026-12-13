@@ -26,7 +26,7 @@ help: ## Show this help
 
 .PHONY: install
 install: .env ## Install workspace dependencies (inside a container)
-	$(RUN_TOOLS) pnpm install --no-frozen-lockfile
+	$(RUN_TOOLS) pnpm install $(or $(PNPM_INSTALL_FLAGS),--no-frozen-lockfile)
 
 node_modules: .env
 	@$(MAKE) --no-print-directory install
@@ -205,3 +205,31 @@ prod-logs: ## Follow production logs (all, or s=<service>)
 .PHONY: prod-seed
 prod-seed: ## Seed the production stack (default presets, music from ./seed)
 	$(PROD_COMPOSE) run --rm api node dist/cli/seed.js
+
+##@ Render laptop
+
+AUTO_UPDATE_PLIST := $(HOME)/Library/LaunchAgents/com.vgen.auto-update.plist
+AUTO_UPDATE_LOG := $(HOME)/Library/Logs/vgen-auto-update.log
+
+.PHONY: auto-update-on
+auto-update-on: ## Every 2 minutes: pull new commits of main and restart the stack (macOS launchd)
+	@mkdir -p $(HOME)/Library/LaunchAgents $(HOME)/Library/Logs
+	@sed -e 's|__REPO__|$(CURDIR)|g' -e 's|__HOME__|$(HOME)|g' scripts/launchd/com.vgen.auto-update.plist > $(AUTO_UPDATE_PLIST)
+	@launchctl bootout gui/$$(id -u)/com.vgen.auto-update 2>/dev/null || true
+	launchctl bootstrap gui/$$(id -u) $(AUTO_UPDATE_PLIST)
+	@echo "Auto-update is on (every 2 min). Log: $(AUTO_UPDATE_LOG)"
+
+.PHONY: auto-update-off
+auto-update-off: ## Stop the automatic updates
+	@launchctl bootout gui/$$(id -u)/com.vgen.auto-update 2>/dev/null || true
+	@rm -f $(AUTO_UPDATE_PLIST)
+	@echo "Auto-update is off."
+
+.PHONY: auto-update-run
+auto-update-run: ## Check for new commits of main once, now (the same script launchd runs)
+	@bash scripts/auto-update.sh; tail -n 5 $(AUTO_UPDATE_LOG) 2>/dev/null || true
+
+.PHONY: auto-update-status
+auto-update-status: ## Whether auto-update is on, and the end of its log
+	@launchctl print gui/$$(id -u)/com.vgen.auto-update 2>/dev/null | grep -E 'state|last exit|run interval' || echo "Auto-update is off."
+	@tail -n 20 $(AUTO_UPDATE_LOG) 2>/dev/null || echo "No log yet."

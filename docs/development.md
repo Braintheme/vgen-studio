@@ -120,6 +120,29 @@ Over SSH the same steps can stream without files (`pg_dump … | ssh host 'docke
 postgres pg_restore …'`, `tar cf - … | ssh host 'docker run -i … tar xf -'`). Not moved: the quick
 flow's browser drafts and the folder picked for bulk downloads.
 
+### Automatic updates on the render laptop
+
+The render laptop follows `main` by itself: a launchd agent (`scripts/launchd/`) runs
+`scripts/auto-update.sh` every 2 minutes. Nothing new: it exits quietly. New commits on
+`origin/main` and no render `queued` or `rendering`: `git merge --ff-only`, then `make down` and
+`make up` (`make build` and `make install` first when `package.json`, `pnpm-lock.yaml`,
+`pnpm-workspace.yaml`, a Dockerfile, `docker/` or a compose file changed; the install keeps the
+lockfile as committed). A render queued or running holds the update until the queue is empty; the
+queue is checked again right before `make down`, and an API that does not answer clearly counts as
+busy. A restart that failed (Docker not up yet) is tried again every 2 minutes until it passes.
+Local changes, another branch or local commits: no update, one line in the log per new commit.
+State (lock, pending restart): `~/Library/Caches/vgen-auto-update/`.
+
+```bash
+make auto-update-on      # install and start the agent (once, on the render laptop)
+make auto-update-status  # on or off, the end of the log
+make auto-update-run     # check once, now
+make auto-update-off     # stop and remove the agent
+```
+
+Log: `~/Library/Logs/vgen-auto-update.log`. The agent runs in the logged-in user's session (it
+needs Docker / OrbStack running). Not for the development laptop.
+
 ## Commands
 
 | Command                                                                                     | What it does                                                                                   |
