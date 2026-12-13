@@ -154,6 +154,11 @@ a click opens a group to pick single files (e.g. one clip from a set of recurrin
 slot also has "add all" per group (e.g. a preset's settings screenshots); the skill takes the
 groups the owner names (`GET /media-groups`).
 
+Access over the internet (Cloudflare Tunnel + Access login, service `tunnel`, on through `.env`
+`COMPOSE_PROFILES=tunnel`; docs/development.md): the proxy takes 100 MB a request and ~100 s for an
+answer, so the admin sends videos and files over 64 MB in 8 MB parts (`/media/uploads`, processed in
+the background; `apps/admin/src/api/media-upload.ts`); `POST /media` stays for small files and scripts.
+
 Renders page: grouped by day, bulk save into a folder picked once (File System Access API on
 `localhost`, plain downloads elsewhere), a "downloaded" mark and filter, a "Render time" column
 (start to finish in the worker, no queue wait; `lib/render-time.ts`), rows per page 20 / 50 / 100.

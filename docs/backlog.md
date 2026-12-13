@@ -8,7 +8,7 @@ Bigger agreed "later" items stay in `CLAUDE.md` ("Deferred").
 
 Bigger work with its own plan file:
 
-- [Remote access to the admin](plans/remote-access.md): a tunnel with a login, chunked uploads.
+- [Remote access to the admin](plans/remote-access.md): code done; the Cloudflare setup is left.
 - [Production mode on the Intel laptop](plans/production-mode.md): built images on the current data,
   for a faster admin. Optional.
 
@@ -34,6 +34,17 @@ Bigger work with its own plan file:
 - **Fix**: add an optional `groupId` to the months query (same `EXISTS` filter as the library
   list) and pass the open group; or hide the month filter while a group is open.
 - **Found**: code review of `feature/media-picker-groups` (2026-12-08).
+
+## API
+
+### Stock video import can pass the proxy's time limit
+
+- **Where**: `apps/api/src/stock/stock.service.ts` (`import`), admin stock tabs ("+", scissors).
+- **Now**: the request downloads the video, cuts it and makes its proxy and filmstrip before it
+  answers. Through Cloudflare (development.md "Access over the internet") a long clip on the i7
+  can pass the ~100 s the proxy waits: the browser gets a 524, the file still lands in the library.
+- **Fix**: run the import in the background like uploads in parts (start, read the status).
+- **Found**: remote access work (2026-12-13).
 
 ## Templates
 

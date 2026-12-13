@@ -154,6 +154,20 @@ services:
       api:
         condition: service_started
 
+  # Access over the internet: a Cloudflare Tunnel to the admin (docs/development.md "Access over the internet"). Off by
+  # default; on with `COMPOSE_PROFILES=tunnel` and `CLOUDFLARE_TUNNEL_TOKEN` in .env, so it comes
+  # back with every `make up`. Turn on the Cloudflare Access login before the token.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ['tunnel']
+    command: ['tunnel', '--no-autoupdate', 'run']
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      admin:
+        condition: service_started
+    restart: unless-stopped
+
   # Remotion Studio for template development: `make studio`.
   studio:
     <<: *remotion-dev

@@ -33,6 +33,11 @@ export const postJson = async <S extends z.ZodType>(
   config: AxiosRequestConfig = {},
 ): Promise<z.output<S>> => schema.parse((await http.post<unknown>(url, body, config)).data);
 
+/** Sends raw bytes (a part of an upload); no response body is expected. */
+export const putBinary = async (url: string, body: Blob, config: AxiosRequestConfig = {}): Promise<void> => {
+  await http.put(url, body, { ...config, headers: { 'Content-Type': 'application/octet-stream' } });
+};
+
 export const deleteResource = async (url: string, config: AxiosRequestConfig = {}): Promise<void> => {
   await http.delete(url, config);
 };

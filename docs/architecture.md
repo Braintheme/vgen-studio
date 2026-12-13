@@ -135,8 +135,33 @@ Uploads with a real video stream (MP4/MOV, any codec ffmpeg reads) become `video
 original is stored as is; at upload the API also writes a poster (the `preview` variant, so
 media cards work unchanged), a light H.264 **proxy** (short side ≤ 720 px, dense keyframes) for
 the browser and a **filmstrip** (one row of evenly spaced frames) for trimming
-(`MediaAssetDto.video`). Videos are short (tens of seconds), so this runs inside the upload
-request (`MAX_UPLOAD_MB`, default 1 GB).
+(`MediaAssetDto.video`). Through `POST /media` this runs inside the upload request
+(`MAX_UPLOAD_MB`, default 1 GB); the admin sends videos in parts, so it runs in the background.
+
+### Uploads in parts
+
+For files a proxy would not take in one request (Cloudflare: 100 MB a request, ~100 s for an
+answer; see development.md "Access over the internet"). `MediaUploadsService`
+(`apps/api/src/media/media-uploads.service.ts`):
+
+- `POST /media/uploads` starts an upload: the API answers its id, `partSize` (`UPLOAD_PART_BYTES`,
+  8 MB) and the number of parts.
+- `PUT /media/uploads/:id/parts/:index` stores one part (`application/octet-stream`, exactly
+  `partSize` bytes, the last part the rest). A part sent again replaces the old one; parts may
+  come in any order.
+- `POST /media/uploads/:id/complete` checks that every part is in, then assembles the file (each
+  part is removed once copied, so the disk holds ~1× the file) and runs the normal ingest in the
+  background, one upload at a time. Calling it again is safe.
+- `GET /media/uploads/:id`: `processing` until `done` (with `asset`) or `failed` (with `error`).
+
+State lives on disk next to the parts (`$TMPDIR/vgen-upload-parts/<id>/meta.json`), so a status
+survives a reload. An upload left `processing` by an API restart is marked `failed` on start.
+Cleanup (on start and every hour): uploads with no new part for 24 h, finished ones after 1 h.
+
+The admin (`apps/admin/src/api/media-upload.ts`, behind `mediaApi.upload`): photos and audio up to
+64 MB (`MAX_UPLOAD_BATCH_BYTES`) go in `POST /media` batches limited by count and total size; videos
+and larger files go in parts, one part at a time; a part that fails on the way (no answer, 5xx, 429) is sent again up to 4 times (1, 2, 4, 8 s apart), a refused part is not. The progress bar
+counts bytes and stays full while the server processes the file. `POST /media` stays for scripts.
 
 A video slot points at a `videoRangeField` of the template (`videoSlot(..., { range })`): the
 worker cuts exactly that fragment from the original (frame-accurate, the output fps, sized to
