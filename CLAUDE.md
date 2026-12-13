@@ -14,7 +14,8 @@ Start with [README.md](README.md) (overview) and [docs/development.md](docs/deve
   same thing. Lists and tables over prose. Give results, numbers, file paths; state what failed and
   what was not done.
 - **Git**: do not run git commands (not even read-only) unless the owner explicitly asks for a
-  git action in the current conversation. No git-dependent scripts or tooling.
+  git action in the current conversation. No git-dependent scripts or tooling, except
+  `scripts/auto-update.sh` (agreed: the render laptop pulls `main` by itself).
 - **pnpm only**: never npm/npx in docs, scripts, Makefile or Dockerfiles; use `pnpm`,
   `pnpm exec`, `pnpm dlx`. Versions come from the `catalog:` in `pnpm-workspace.yaml`
   (`catalog-mode=strict`). **Remotion and zod are upgraded together.**
@@ -216,6 +217,7 @@ make demo args="--template=before-after-carousel --screens=/app/<dir of pairs> -
 make reference file=references/<n>/<video>.mp4
 make reference-compare file=references/<n>/<video>.mp4 render=<render>.mp4
 make fake-on / make fake-off
+make auto-update-on / -off / -status / -run   # render laptop: pull main every 2 min, restart
 ```
 
 Dev loop: API, admin and workers reload on save. The dev `worker-remotion` rebuilds the Remotion
