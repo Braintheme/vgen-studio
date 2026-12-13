@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import DataTablePagination from '@/components/common/DataTablePagination.vue';
 import ErrorState from '@/components/common/ErrorState.vue';
 import MediaLibraryGrid from '@/components/common/MediaLibraryGrid.vue';
 import MediaPreviewDialog from '@/components/common/MediaPreviewDialog.vue';
@@ -11,6 +10,7 @@ import { formatBytes } from '@/lib/format';
 import MediaCleanupDialog from '@/features/media/components/MediaCleanupDialog.vue';
 import MediaGroupHeader from '@/features/media/components/MediaGroupHeader.vue';
 import MediaGroupsGrid from '@/features/media/components/MediaGroupsGrid.vue';
+import MediaPaging from '@/features/media/components/MediaPaging.vue';
 import MediaLibraryToolbar from '@/features/media/components/MediaLibraryToolbar.vue';
 import MediaStockDialog from '@/features/media/components/MediaStockDialog.vue';
 import MediaSelectionBar from '@/features/media/components/MediaSelectionBar.vue';
@@ -28,10 +28,13 @@ const {
   groupId,
   showsGroupCards,
   sort,
+  paging,
   page,
-  pageSize,
+  pageCount,
   tiles,
-  total,
+  hasMore,
+  countLabel,
+  isLoadingMore,
   totalLabel,
   isLoading,
   error,
@@ -51,7 +54,6 @@ const {
   countLabel: groupsLabel,
 } = groups;
 const uploader = useMediaUpload(library);
-const { progress: uploadProgress } = uploader;
 const stockDialog = useMediaStock();
 const { browser: stock, source: stockSource } = stockDialog;
 </script>
@@ -69,13 +71,15 @@ const { browser: stock, source: stockSource } = stockDialog;
         @click="stockDialog.openFor(source.id)"
         >{{ source.label }}</Button
       >
-      <MediaUploadButton :progress="uploadProgress" @files="uploader.upload" />
+      <MediaUploadButton :progress="uploader.progress.value" @files="uploader.upload" />
     </template>
   </PageHeader>
 
   <MediaLibraryToolbar
     v-model:kind="kind"
     v-model:sort="sort"
+    v-model:taken="library.taken.value"
+    :taken-days="showsGroupCards ? null : library.takenDays.value"
     :total-label="showsGroupCards ? groupsLabel : totalLabel"
     @cleanup="cleanup.openCleanup"
   />
@@ -83,7 +87,7 @@ const { browser: stock, source: stockSource } = stockDialog;
   <MediaGroupHeader
     v-if="activeGroup"
     :group="activeGroup"
-    :upload-progress="uploadProgress"
+    :upload-progress="uploader.progress.value"
     @back="groupId = null"
     @upload="(files) => activeGroup && uploader.uploadTo(activeGroup, files)"
     @rename="groups.rename"
@@ -131,11 +135,16 @@ const { browser: stock, source: stockSource } = stockDialog;
     @add="(id) => library.toggle(id)"
   />
 
-  <DataTablePagination
-    v-if="!showsGroupCards && total > pageSize"
+  <MediaPaging
+    v-if="!showsGroupCards && library.total.value > 0"
     v-model:page="page"
-    :page-size="pageSize"
-    :total="total"
+    :paging="paging"
+    :page-count="pageCount"
+    :has-more="hasMore"
+    :loading-more="isLoadingMore"
+    :count-label="countLabel"
+    @load-more="library.loadMore"
+    @to-latest="library.toLatest"
   />
 
   <MediaSelectionBar

@@ -63,6 +63,7 @@ const activeItems = computed(() =>
         @clear="screen.media.clear"
         @browse="screen.picker.openFor"
         @remove="screen.media.removeAt"
+        @replace="screen.picker.openForReplace"
         @move="screen.media.move"
         @sort="screen.media.sortByName"
         @swap="screen.media.swapInGroup"

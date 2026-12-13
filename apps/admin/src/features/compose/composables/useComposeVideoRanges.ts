@@ -168,8 +168,8 @@ export const useComposeVideoRanges = ({
       };
       const current = rangeAt(values, target.path);
       // A newly picked video in a single slot (not the one restored with the draft) starts
-      // from the top; a list item's range travels with it. A fragment chosen in the media
-      // dialog wins (also for a video picked again).
+      // from the top; a list item's range travels with it ("Replace" clears it: see
+      // `useSlotItems`). A fragment chosen in the media dialog wins (also for a video picked again).
       const replaced = !target.item && before.has(target.path) && before.get(target.path) !== target.asset.id;
       const waiting = pending.get(target.slotKey);
       const pendingRange = waiting?.get(target.asset.id) ?? null;

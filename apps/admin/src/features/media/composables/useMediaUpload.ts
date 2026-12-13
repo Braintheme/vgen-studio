@@ -72,6 +72,8 @@ export const useMediaUpload = (library: MediaLibraryState): MediaUploadState => 
       progress.value = 0;
       try {
         const assets = await send(chosen);
+        // The new files must be on screen: a date range could hide them.
+        library.taken.value = null;
         library.selectOnly(
           assets.map((asset) => ({ ...asset, renderCount: 0, projectCount: 0, groupCount: 0 })),
         );

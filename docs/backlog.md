@@ -24,17 +24,6 @@ Bigger work with its own plan file:
   form write per step, or write on release. Check that the end handle still shows the end frame.
 - **Found**: code review of `feature/media-picker-groups` (2026-12-08).
 
-### Month filter ignores the open group in the media dialog
-
-- **Where**: `apps/admin/src/features/compose/composables/useLibraryBrowser.ts` (`monthsQuery`),
-  API `GET /media/months` (`MediaMonthsQuerySchema` in `packages/shared/src/api/media.ts`,
-  `MediaRepository.libraryMonths`).
-- **Now**: with a group open, the month list and its counts are for the whole library. A month
-  without files of the group gives an empty grid.
-- **Fix**: add an optional `groupId` to the months query (same `EXISTS` filter as the library
-  list) and pass the open group; or hide the month filter while a group is open.
-- **Found**: code review of `feature/media-picker-groups` (2026-12-08).
-
 ## API
 
 ### Stock video import can pass the proxy's time limit

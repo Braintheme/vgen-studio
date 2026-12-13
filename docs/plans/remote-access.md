@@ -1,7 +1,8 @@
 # Plan: remote access to the admin
 
-Status: code done (steps 1–4, 2026-12-13). Left: step 5, the Cloudflare setup: see
-"Step 5 runbook" below (written for Claude Code with a browser, the owner at hand).
+Status: done (2026-12-13). Steps 1–4 in code; step 5 set up on the render laptop with the
+"Step 5 runbook" below (written for Claude Code with a browser, the owner at hand; dashboard
+paths as of December 2026). Checked: login gate, a video over 100 MB from a phone, a render.
 
 ## Goal
 
@@ -60,37 +61,54 @@ answer without one, not even for a minute.
 
 ### B. Access: the login (first)
 
-1. Open https://one.dash.cloudflare.com (Zero Trust). On first use Cloudflare asks for a team name
-   and the Free plan: the owner chooses.
-2. Settings → Authentication → Login methods: "One-time PIN" is on (default; a code by e-mail, no
-   password to keep).
-3. Access → Applications → Add an application → **Self-hosted**:
-   - Application name: `vgen`.
-   - Session duration: `1 month` (the phone stays logged in).
-   - Public hostname: subdomain + domain from A.1 (the whole host, path empty: the API under
-     `/api` must be covered too).
-   - Identity providers: One-time PIN.
+1. Open https://one.dash.cloudflare.com (Zero Trust) → Get started. On first use Cloudflare asks
+   for a plan: **Zero Trust Free**. Its checkout page shows the card on file and two boxes (terms,
+   charges over the free limits): the owner ticks them and activates, not Claude. Cloudflare then
+   gives the team a random name (`raspy-base-87ba`); rename it if the owner chose one: Settings →
+   Team domain → Edit (the login page becomes `<team>.cloudflareaccess.com`).
+2. Integrations → Identity providers: **One-time PIN** must be listed (a code by e-mail, no
+   password to keep). On a new account only "Cloudflare" was: Add an identity provider →
+   One-time PIN (no form, it is added at once).
+3. Access controls → Applications → Create new application → Self-hosted and private →
+   **Public DNS** → Continue:
+   - Destinations, Public hostnames: subdomain + domain from A.1 (the whole host, path empty: the
+     API under `/api` must be covered too).
+   - Access policies → Create new policy (step 4).
+   - Authentication: turn off "Accept all available identity providers", choose **One-time PIN**
+     ("Apply instant authentication" turns on by itself: no provider choice screen). The list may
+     not show a provider added in step 2 until the page is reloaded: then create the application
+     first and set this in the application afterwards.
+   - Details: name `vgen`, Session Duration `1 month` (the phone stays logged in).
 4. Policy: name `owner`, action **Allow**, include **Emails** = the addresses from A.1. No other
    rules, no "Bypass", no "Everyone".
-5. Save. The application must be listed with the host name.
+5. Create. The application must be listed with the host name. `curl -sI https://<host name>` now
+   gives a `302` to `<team>.cloudflareaccess.com` even before the tunnel (when the domain already
+   answers for that name, e.g. a wildcard record).
 
 ### C. Tunnel
 
-1. Zero Trust → Networks → Tunnels → Create a tunnel → **Cloudflared**. Name: `vgen`.
-2. Environment: **Docker**. The page shows a command with `--token <long string>`. Copy only the
-   token into `CLOUDFLARE_TUNNEL_TOKEN` in the render laptop's `.env` (step D); do not run the
-   command shown (the stack runs `cloudflared` itself).
-3. Next → Public hostname (Routes → "Published application routes" in newer dashboards):
-   - Subdomain + domain: the same host name as in B.3.
-   - Service type: **HTTP**, URL: **`admin:5173`** (the admin's service name inside the
-     docker network).
-   - Additional settings: none.
-4. Save. Cloudflare adds the DNS record (CNAME to the tunnel) itself.
+1. Tunnels moved out of Zero Trust: account dashboard → **Networking → Tunnels** → Create Tunnel.
+   Name: `vgen`.
+2. Operating System: **Docker**. The page shows a truncated `docker run … --token <long string>`
+   command with a copy button. Do not read or zoom into it. Click copy, then on this machine pipe
+   the clipboard into a small script that takes the value after `--token` and appends it to the
+   render laptop's `.env` over SSH (step D.1), printing only `grep -c`; clear the clipboard after.
+   Do not run the command shown (the stack runs `cloudflared` itself).
+3. "Continue" stays disabled until the tunnel connects: do step D now, then Continue.
+4. The tunnel → Routes → Add route → **Published application**:
+   - Subdomain + Domain: the same host name as in B.3 (the domain list starts on the account's
+     first domain: pick the right one).
+   - Service URL: **`http://admin:5173`** (the admin's service name inside the docker network).
+   - Path and additional settings: none.
+5. Add route. The list may stay empty until reloaded. Cloudflare adds the DNS record itself; it
+   wins over a wildcard record of the domain. The tunnel's log shows
+   `Updated to new configuration … "hostname":"<host name>", "service":"http://admin:5173"`.
 
 ### D. The render laptop
 
 Over SSH, in the repo folder of the render laptop (`docker` and `make` need OrbStack's path:
-`export PATH="$HOME/.orbstack/bin:$PATH"`):
+`export PATH="$HOME/.orbstack/bin:$PATH"`; use `ssh -4`: the `.local` name also resolves to an
+IPv6 link-local address that answers "No route to host"):
 
 1. Edit `.env` (copy the block from `.env.example` if it is missing):
    ```
@@ -108,7 +126,9 @@ Over SSH, in the repo folder of the render laptop (`docker` and `make` need OrbS
 ### E. Domain settings that touch the app
 
 In the domain's dashboard (not Zero Trust), for this host name only, through a Configuration Rule
-(Rules → Configuration Rules, "Hostname equals <host name>"):
+(Rules → Overview → Create rule → Configuration Rule; field `Hostname`, operator `equals`, value
+the host name; expression `(http.host eq "<host name>")`). Under "Then the settings are…" press
+"+ Add" next to each; the switch appears off, which is what is wanted. Then Deploy.
 
 - Rocket Loader: **off** (it rewrites scripts; the admin's modules break).
 - Email Obfuscation: **off**.
@@ -125,6 +145,12 @@ WebSockets (Network) are on by default; leave them on (the dev server's reload u
    stays full while the server processes it, the file appears in the library with a filmstrip.
 5. Render a project with that video; download the result.
 6. On the local network the admin (`http://<name>.local:5173`) and the API scripts work as before.
+
+### F2. The render laptop after a reboot
+
+The tunnel is only as available as the laptop. Done on the render laptop (2026-12-13), tested by
+two reboots (everything back in about 2 minutes, no hands): see development.md "Render laptop
+after a reboot".
 
 ### G. Turning it off
 

@@ -17,6 +17,7 @@ import { useMediaAssets, useUploadMediaMutation } from '@/queries/media';
 import type { DraftMedia } from '@/stores/compose-draft';
 import { ACCEPT_BY_SLOT_KIND } from '@/features/compose/constants';
 import type { MediaSlotView, SlotActionView } from '@/features/compose/types';
+import type { MediaSetter } from './useSlotItems';
 
 export interface MediaSlotsState {
   readonly slots: ComputedRef<readonly MediaSlotView[]>;
@@ -35,6 +36,8 @@ export interface MediaSlotsState {
   readonly clear: (slotKey: string) => void;
   /** List slots: removes one item / moves an item to another position. */
   readonly removeAt: (slotKey: string, index: number) => void;
+  /** List slots: puts another file in an item's place (its position and item settings stay). */
+  readonly replaceAt: (slotKey: string, index: number, id: string) => void;
   readonly move: (slotKey: string, from: number, to: number) => void;
   /** List slots: orders the items by file name (pairs of an export land next to each other). */
   readonly sortByName: (slotKey: string) => void;
@@ -61,7 +64,7 @@ const toInfo = (asset: MediaAssetDto): MediaInfo => ({
 export const useMediaSlots = (
   template: TemplateDefinition,
   media: ComputedRef<DraftMedia>,
-  setMedia: (media: DraftMedia) => void,
+  setMedia: MediaSetter,
   /** Reports an automatic fix (media deleted since the draft was saved). */
   report: (line: string) => void,
   /** Current settings: a setting can turn a slot off (`requiredWhen`). */
@@ -260,6 +263,18 @@ export const useMediaSlots = (
     },
     removeAt: (slotKey, index) => {
       setMedia({ ...media.value, [slotKey]: slotIds(media.value[slotKey]).filter((_, i) => i !== index) });
+    },
+    replaceAt: (slotKey, index, id) => {
+      const ids = slotIds(media.value[slotKey]);
+      if (index < 0 || index >= ids.length || ids[index] === id) return;
+      // A list never holds one file twice (item settings are matched by id).
+      if (ids.includes(id)) {
+        notify.warning('This file is in the slot already', 'Pick another one, or move that item instead.');
+        return;
+      }
+      ids[index] = id;
+      errors.delete(slotKey);
+      setMedia({ ...media.value, [slotKey]: ids }, { slotKey, index });
     },
     move: (slotKey, from, to) => {
       const ids = slotIds(media.value[slotKey]);

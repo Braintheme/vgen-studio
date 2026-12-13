@@ -1,12 +1,17 @@
 import type { Size } from '@vgen/shared';
 import { z } from 'zod';
+import { videoCaptureTime, type CaptureTime } from './capture.js';
 import { run } from './process.js';
 
 const ffmpeg = (args: readonly string[], signal?: AbortSignal) =>
   run('ffmpeg', ['-v', 'error', '-y', ...args], signal ? { signal } : {});
 
 const VideoProbeSchema = z.object({
-  format: z.object({ duration: z.coerce.number().optional(), format_name: z.string().optional() }),
+  format: z.object({
+    duration: z.coerce.number().optional(),
+    format_name: z.string().optional(),
+    tags: z.record(z.string(), z.unknown()).optional(),
+  }),
   streams: z.array(
     z.object({
       codec_type: z.string(),
@@ -31,7 +36,14 @@ export interface VideoInfo extends Size {
   readonly hasAudio: boolean;
   /** ffprobe container name, e.g. `mov,mp4,m4a,3gp,3g2,mj2`. */
   readonly container: string;
+  /** When the video was taken (container tags), `null` when they do not say. */
+  readonly capture: CaptureTime | null;
 }
+
+const stringTags = (tags: Record<string, unknown> | undefined): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(tags ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  );
 
 const parseRate = (rate: string | undefined): number => {
   const [num = 0, den = 1] = (rate ?? '').split('/').map(Number);
@@ -70,6 +82,7 @@ export const probeVideo = async (filePath: string): Promise<VideoInfo | null> =>
     codec: video.codec_name ?? 'unknown',
     hasAudio: probe.streams.some((stream) => stream.codec_type === 'audio'),
     container: probe.format.format_name ?? '',
+    capture: videoCaptureTime(stringTags(probe.format.tags)),
   };
 };
 

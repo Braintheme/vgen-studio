@@ -7,18 +7,43 @@ import {
 import { computed, type ComputedRef } from 'vue';
 import { itemFields } from '@/lib/schema-form';
 import { reorderItemSettings, sameIds, slotIds } from '@/lib/slot-items';
+import { cloneJson } from '@/lib/utils';
 import type { DraftMedia } from '@/stores/compose-draft';
 import type { SlotItemsView } from '@/features/compose/types';
 import type { SettingsValues } from './useComposeForm';
 
+/** A list slot's item that a new file took the place of ("Replace"): the file inherits its settings. */
+export interface MediaReplace {
+  readonly slotKey: string;
+  readonly index: number;
+}
+
+/** Sets the draft's media; `replace` names the item a "Replace" changed. */
+export type MediaSetter = (media: DraftMedia, replace?: MediaReplace) => void;
+
 export interface SlotItemsDeps {
   readonly template: TemplateDefinition;
   readonly media: ComputedRef<DraftMedia>;
-  readonly setMedia: (media: DraftMedia) => void;
+  readonly setMedia: MediaSetter;
   /** Reactive form values. */
   readonly values: Readonly<SettingsValues>;
   readonly setFieldValue: (path: string, value: unknown) => void;
 }
+
+/** The entry with its fragment and length fields back to the blank entry's. */
+const withoutFragment = (
+  entry: unknown,
+  blank: unknown,
+  items: { readonly range?: string; readonly length?: string } | undefined,
+): unknown => {
+  if (typeof entry !== 'object' || entry === null) return entry;
+  const source = typeof blank === 'object' && blank !== null ? (blank as Record<string, unknown>) : {};
+  const result: Record<string, unknown> = { ...(entry as Record<string, unknown>) };
+  for (const key of [items?.range, items?.length]) {
+    if (key !== undefined) result[key] = cloneJson(source[key] ?? null);
+  }
+  return result;
+};
 
 /** An entry with every default, as the template's schema fills it (`{}` if it cannot). */
 const blankEntry = (template: TemplateDefinition, field: string): unknown => {
@@ -44,7 +69,7 @@ export const useSlotItems = ({
   setMedia,
   values,
   setFieldValue,
-}: SlotItemsDeps): ((next: DraftMedia) => void) => {
+}: SlotItemsDeps): MediaSetter => {
   const slots = template.mediaSlots.flatMap((slot) =>
     slot.items ? [{ slot, field: slot.items.field, blank: blankEntry(template, slot.items.field) }] : [],
   );
@@ -58,15 +83,27 @@ export const useSlotItems = ({
     const list = Array.isArray(entries) ? entries : [];
     if (list.length !== ids.length) setFieldValue(field, reorderItemSettings(ids, ids, list, blank));
   }
-  return (next) => {
+  return (next, replace) => {
     for (const { slot, field, blank } of slots) {
       const before = slotIds(media.value[slot.key]);
       const after = slotIds(next[slot.key]);
       if (sameIds(before, after)) continue;
       const entries = valueAtPath(values, field);
-      setFieldValue(field, reorderItemSettings(before, after, Array.isArray(entries) ? entries : [], blank));
+      const replacedAt = replace?.slotKey === slot.key ? replace.index : undefined;
+      const settings = reorderItemSettings(
+        before,
+        after,
+        Array.isArray(entries) ? entries : [],
+        blank,
+        replacedAt,
+      );
+      // A replacing file keeps the item's settings but not the old video's fragment.
+      if (replacedAt !== undefined) {
+        settings[replacedAt] = withoutFragment(settings[replacedAt], blank, slot.items);
+      }
+      setFieldValue(field, settings);
     }
-    setMedia(next);
+    setMedia(next, replace);
   };
 };
 

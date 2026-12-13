@@ -25,9 +25,9 @@ import {
   MediaFileQuerySchema,
   MediaLibraryPageSchema,
   MediaLibraryQuerySchema,
-  MediaMonthsQuerySchema,
-  MediaMonthsSchema,
-  type MediaMonths,
+  MediaDaysQuerySchema,
+  MediaDaysSchema,
+  type MediaDays,
   type BulkDeleteMediaResponse,
   type MediaAssetDto,
   type MediaCleanupResponse,
@@ -82,13 +82,13 @@ export class MediaController {
     return this.media.listLibrary(query);
   }
 
-  /** The months that have uploaded photos / videos (newest first), for the date filter. */
-  @Get('months')
-  @ApiOkResponse({ standardSchema: MediaMonthsSchema })
-  months(
-    @Query({ schema: MediaMonthsQuerySchema }) query: z.output<typeof MediaMonthsQuerySchema>,
-  ): Promise<MediaMonths> {
-    return this.media.libraryMonths(query);
+  /** The days photos / videos were taken on (oldest first), for the date filter's calendar. */
+  @Get('days')
+  @ApiOkResponse({ standardSchema: MediaDaysSchema })
+  days(
+    @Query({ schema: MediaDaysQuerySchema }) query: z.output<typeof MediaDaysQuerySchema>,
+  ): Promise<MediaDays> {
+    return this.media.libraryDays(query);
   }
 
   /** Deletes several uploads at once; the ones that cannot go are listed in `failed`. */

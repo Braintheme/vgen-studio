@@ -1,4 +1,6 @@
-import { rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -10,12 +12,13 @@ import type {
   MediaFileVariant,
   MediaInfo,
   MediaKind,
-  MediaMonths,
-  MediaMonthsQuery,
+  MediaDays,
+  MediaDaysQuery,
   MediaLibraryPage,
   MediaLibraryQuery,
   MediaSourceDto,
 } from '@vgen/shared';
+import { probeImage, probeVideo, type CaptureTime } from '@vgen/media';
 import { storageKeys, type StorageService } from '@vgen/storage';
 import { QueryFailedError } from 'typeorm';
 import { AppError, ConflictError, NotFoundError, ValidationFailedError } from '../common/errors.js';
@@ -200,9 +203,9 @@ export class MediaService {
     await this.removeFiles(asset);
   }
 
-  /** The months that have uploads, for the library's date filter. */
-  libraryMonths(query: MediaMonthsQuery): Promise<MediaMonths> {
-    return this.repository.libraryMonths(query);
+  /** The days photos / videos were taken on, for the library's date filter. */
+  libraryDays(query: MediaDaysQuery): Promise<MediaDays> {
+    return this.repository.libraryDays(query);
   }
 
   /** The library page: uploaded photos and videos, with how many renders, projects and groups use each. */
@@ -289,6 +292,42 @@ export class MediaService {
       onProgress?.(added + failed, assets.length);
     }
     return { added, failed };
+  }
+
+  /**
+   * Reads the date taken of library files uploaded before it was read on upload (a copy of each
+   * original goes to a temp folder: only its metadata is read). Idempotent: a file is read once,
+   * also when it has no date.
+   */
+  async addMissingCaptureDates(
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<{ readonly dated: number; readonly undated: number; readonly failed: number }> {
+    const assets = await this.repository.findWithoutCapture();
+    const counts = { dated: 0, undated: 0, failed: 0 };
+    const work = await mkdtemp(path.join(os.tmpdir(), 'vgen-capture-'));
+    try {
+      for (const [index, asset] of assets.entries()) {
+        const file = path.join(work, 'original');
+        try {
+          await this.storage.downloadTo(asset.storageKey, file);
+          const capture: CaptureTime | null =
+            asset.kind === 'video'
+              ? ((await probeVideo(file))?.capture ?? null)
+              : (await probeImage(file)).capture;
+          await this.repository.setCapture(asset.id, capture);
+          counts[capture ? 'dated' : 'undated'] += 1;
+        } catch (error) {
+          counts.failed += 1;
+          this.logger.warn(`date taken of ${asset.id} failed: ${String(error)}`);
+        } finally {
+          await rm(file, { force: true });
+        }
+        onProgress?.(index + 1, assets.length);
+      }
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
+    return counts;
   }
 
   /** Deletes generated assets (render output, thumbnail) and their files; for the renders module. */

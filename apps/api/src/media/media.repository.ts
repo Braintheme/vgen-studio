@@ -5,8 +5,8 @@ import {
   LIBRARY_MEDIA_KINDS,
   type MediaKind,
   type MediaLibraryQuery,
-  type MediaMonths,
-  type MediaMonthsQuery,
+  type MediaDays,
+  type MediaDaysQuery,
 } from '@vgen/shared';
 import { In, Repository } from 'typeorm';
 
@@ -41,6 +41,9 @@ const ORDER = {
   newest: { column: 'asset.createdAt', direction: 'DESC' },
   oldest: { column: 'asset.createdAt', direction: 'ASC' },
   largest: { column: 'asset.size', direction: 'DESC' },
+  // By the local day first (files without a zone keep their local time as UTC: within a day
+  // the order can be off by the zone). Files without a date taken go after the dated ones.
+  taken: { column: 'asset.capturedOn', direction: 'DESC' },
 } as const;
 
 /** Data access for media assets; only MediaService uses it (other modules go through the service). */
@@ -71,11 +74,9 @@ export class MediaRepository {
       const escaped = query.search.replace(/[\\%_]/g, (char) => `\\${char}`);
       base.andWhere('asset.originalName ILIKE :search', { search: `%${escaped}%` });
     }
-    if (query.month) {
-      base.andWhere(`to_char(asset.createdAt AT TIME ZONE 'UTC', 'YYYY-MM') = :month`, {
-        month: query.month,
-      });
-    }
+    // A date range leaves out the files without a date taken.
+    if (query.takenFrom) base.andWhere('asset.capturedOn >= :takenFrom', { takenFrom: query.takenFrom });
+    if (query.takenTo) base.andWhere('asset.capturedOn <= :takenTo', { takenTo: query.takenTo });
     if (query.orientation) {
       // Width / height are the display size (EXIF orientation and video rotation applied).
       const shape = { horizontal: '>', vertical: '<', square: '=' }[query.orientation];
@@ -90,7 +91,8 @@ export class MediaRepository {
     const order = ORDER[query.sort];
     const [items, total] = await base
       .clone()
-      .orderBy(order.column, order.direction)
+      .orderBy(order.column, order.direction, 'NULLS LAST')
+      .addOrderBy(query.sort === 'taken' ? 'asset.capturedAt' : 'asset.createdAt', 'DESC')
       .addOrderBy('asset.id', 'ASC')
       .skip((query.page - 1) * query.pageSize)
       .take(query.pageSize)
@@ -102,18 +104,52 @@ export class MediaRepository {
     return { items, total, totalBytes: Number(sum?.bytes ?? 0) };
   }
 
-  /** The months with uploaded photos / videos (newest first) and how many files each has. */
-  async libraryMonths(query: MediaMonthsQuery): Promise<MediaMonths> {
-    const rows = await this.repository
+  /** The days photos / videos were taken on (oldest first) and how many files each has. */
+  async libraryDays(query: MediaDaysQuery): Promise<MediaDays> {
+    const builder = this.repository
       .createQueryBuilder('asset')
-      .select(`to_char(asset.createdAt AT TIME ZONE 'UTC', 'YYYY-MM')`, 'month')
+      .select(`to_char(asset.capturedOn, 'YYYY-MM-DD')`, 'day')
       .addSelect('COUNT(*)::int', 'count')
       .where('asset.role = :role', { role: 'upload' })
       .andWhere('asset.kind IN (:...kinds)', { kinds: query.kind ? [query.kind] : [...LIBRARY_MEDIA_KINDS] })
-      .groupBy('month')
-      .orderBy('month', 'DESC')
-      .getRawMany<{ month: string; count: number }>();
-    return rows.map((row) => ({ month: row.month, count: row.count }));
+      .andWhere('asset.capturedOn IS NOT NULL');
+    if (query.groupId) {
+      builder.andWhere(
+        'EXISTS (SELECT 1 FROM media_group_item gi WHERE gi.asset_id = asset.id AND gi.group_id = :groupId)',
+        { groupId: query.groupId },
+      );
+    }
+    const rows = await builder
+      .groupBy('day')
+      .orderBy('day', 'ASC')
+      .getRawMany<{ day: string; count: number }>();
+    return rows.map((row) => ({ day: row.day, count: row.count }));
+  }
+
+  /** Library files whose date taken was never read (uploaded before it was): `make media-capture-dates`. */
+  findWithoutCapture(): Promise<MediaAssetEntity[]> {
+    return this.repository
+      .createQueryBuilder('asset')
+      .where('asset.role = :role', { role: 'upload' })
+      .andWhere('asset.kind IN (:...kinds)', { kinds: [...LIBRARY_MEDIA_KINDS] })
+      .andWhere('asset.capturedAt IS NULL')
+      .andWhere(`NOT asset.meta ? 'captureChecked'`)
+      .orderBy('asset.createdAt', 'DESC')
+      .getMany();
+  }
+
+  /** Records the date taken (or that the file has none: it is not read again). */
+  async setCapture(id: string, capture: { readonly at: Date; readonly day: string } | null): Promise<void> {
+    await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({
+        capturedAt: capture?.at ?? null,
+        capturedOn: capture?.day ?? null,
+        meta: () => `meta || '{"captureChecked": true}'::jsonb`,
+      })
+      .where('id = :id', { id })
+      .execute();
   }
 
   /** How many renders use each of the given media ids (ids no render uses are absent). */

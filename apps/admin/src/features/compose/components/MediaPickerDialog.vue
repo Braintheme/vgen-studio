@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MediaOrientation, StockProviderId } from '@vgen/shared';
+import type { MediaDays, MediaOrientation, StockProviderId } from '@vgen/shared';
 import { ArrowUp } from '@lucide/vue';
 import { computed, useTemplateRef } from 'vue';
 import FileDropzone from '@/components/common/FileDropzone.vue';
@@ -17,13 +17,13 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { SLOT_KIND_NOUNS } from '@/lib/media-kinds';
 import { isStockProvider, STOCK_SOURCES } from '@/lib/stock';
+import type { DayRange } from '@/lib/day-range';
 import type { ListPagingMode, MediaTileView } from '@/lib/ui-types';
 import { ACCEPT_BY_SLOT_KIND } from '@/features/compose/constants';
 import type {
   PickerKindFilter,
   MediaPickerGroup,
   MediaPickerSlot,
-  PickerOption,
   PickerTab,
 } from '@/features/compose/types';
 import MediaPickerGroups from './MediaPickerGroups.vue';
@@ -33,7 +33,8 @@ import MediaPickerToolbar from './MediaPickerToolbar.vue';
 const props = defineProps<{
   target: MediaPickerSlot | null;
   tiles: readonly MediaTileView[];
-  months: readonly PickerOption[];
+  /** Days with files taken on them, for the date filter's calendar. */
+  takenDays: MediaDays;
   paging: ListPagingMode;
   pageCount: number;
   total: number;
@@ -68,7 +69,7 @@ const tab = defineModel<PickerTab>('tab', { required: true });
 const page = defineModel<number>('page', { required: true });
 const kind = defineModel<PickerKindFilter>('kind', { required: true });
 const search = defineModel<string>('search', { required: true });
-const month = defineModel<string | null>('month', { required: true });
+const taken = defineModel<DayRange | null>('taken', { required: true });
 const orientation = defineModel<MediaOrientation | null>('orientation', { required: true });
 
 defineSlots<{
@@ -90,6 +91,7 @@ const hint = computed(() => {
   const target = props.target;
   if (!target) return '';
   if (target.paired) return 'Select one photo, or two: the original goes to Before and its edit to After.';
+  if (target.replaceIndex !== null) return `Select one ${nouns.value[0]} to put in its place.`;
   return target.room > 1
     ? `Select up to ${String(target.room)} ${nouns.value[1]}.`
     : `Select one ${nouns.value[0]}.`;
@@ -149,9 +151,9 @@ const toLatest = (): void => {
           <MediaPickerToolbar
             v-model:kind="kind"
             v-model:search="search"
-            v-model:month="month"
+            v-model:taken="taken"
             v-model:orientation="orientation"
-            :months="months"
+            :taken-days="takenDays"
           />
         </div>
         <div ref="scroller" class="relative min-h-0 flex-1 overflow-y-auto p-6">
@@ -196,7 +198,10 @@ const toLatest = (): void => {
           >{{ selectedCount }} selected</span
         >
         <Button variant="outline" @click="open = false">Cancel</Button>
-        <Button :disabled="selectedCount === 0" @click="emit('confirm')">
+        <Button v-if="target?.replaceIndex != null" :disabled="selectedCount === 0" @click="emit('confirm')">
+          Replace
+        </Button>
+        <Button v-else :disabled="selectedCount === 0" @click="emit('confirm')">
           Add {{ selectedCount > 0 ? selectedCount : '' }}
         </Button>
       </DialogFooter>

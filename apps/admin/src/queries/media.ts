@@ -17,8 +17,8 @@ import type {
   MediaCleanupResponse,
   MediaLibraryPage,
   MediaLibraryQuery,
-  MediaMonths,
-  MediaMonthsQuery,
+  MediaDays,
+  MediaDaysQuery,
 } from '@vgen/shared';
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { ApiRequestError } from '@/api/errors';
@@ -118,14 +118,14 @@ export const useMediaLibraryInfiniteQuery = (
     enabled: computed(() => toValue(enabled)),
   });
 
-/** Months that have uploads (newest first), for the library's date filter. */
-export const useMediaMonthsQuery = (
-  query: MaybeRefOrGetter<MediaMonthsQuery>,
+/** The days photos / videos were taken on (oldest first), for the date filter's calendar. */
+export const useMediaDaysQuery = (
+  query: MaybeRefOrGetter<MediaDaysQuery>,
   enabled: MaybeRefOrGetter<boolean> = true,
-): UseQueryReturnType<MediaMonths, ApiRequestError> =>
+): UseQueryReturnType<MediaDays, ApiRequestError> =>
   useQuery({
-    queryKey: computed(() => queryKeys.media.months(toValue(query))),
-    queryFn: ({ signal }) => mediaApi.months(toValue(query), { signal }),
+    queryKey: computed(() => queryKeys.media.days(toValue(query))),
+    queryFn: ({ signal }) => mediaApi.days(toValue(query), { signal }),
     enabled: computed(() => toValue(enabled)),
   });
 

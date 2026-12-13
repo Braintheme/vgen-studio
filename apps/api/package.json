@@ -9,7 +9,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "seed": "node --conditions=@vgen/source --import @swc-node/register/esm-register src/cli/seed.ts",
-    "thumbnails": "node --conditions=@vgen/source --import @swc-node/register/esm-register src/cli/thumbnails.ts"
+    "thumbnails": "node --conditions=@vgen/source --import @swc-node/register/esm-register src/cli/thumbnails.ts",
+    "capture-dates": "node --conditions=@vgen/source --import @swc-node/register/esm-register src/cli/capture-dates.ts"
   },
   "dependencies": {
     "@nestjs/common": "catalog:",

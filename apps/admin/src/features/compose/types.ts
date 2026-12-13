@@ -113,15 +113,12 @@ export interface MediaPickerSlot {
   readonly room: number;
   /** Two picked files fill the pair (before / after) by file name. */
   readonly paired: boolean;
+  /** A list slot's item the picked file replaces (room 1); `null`: picked files are added. */
+  readonly replaceIndex: number | null;
 }
 
 /** The picker's tabs, as in WordPress: the library first, uploading next to it, then stock services. */
 export type PickerTab = 'library' | 'upload' | StockProviderId;
-
-export interface PickerOption {
-  readonly value: string;
-  readonly label: string;
-}
 
 /** The media dialog's type filter: the slot's kind by default, or every file. */
 export type PickerKindFilter = 'image' | 'video' | 'all';

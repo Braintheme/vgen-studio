@@ -46,6 +46,15 @@ export class MediaAssetEntity {
   @Column({ type: 'jsonb', default: () => "'{}'" })
   meta: Record<string, unknown>;
 
+  /** When the photo / video was taken (EXIF, container tags); `null` when the file does not say. */
+  @Column({ type: 'timestamptz', nullable: true })
+  capturedAt: Date | null;
+
+  /** The local calendar day of `capturedAt` (`2026-11-16`): the library's "date taken" filter. */
+  @Index('ix_media_asset_captured_on')
+  @Column({ type: 'date', nullable: true })
+  capturedOn: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }
