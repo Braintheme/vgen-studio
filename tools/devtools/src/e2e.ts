@@ -1,5 +1,5 @@
 // End-to-end smoke test against a running stack (`make up`, then `make test-e2e`):
-// generate a photo pair -> upload -> render before/after with defaults -> wait for `done`
+// generate a photo pair -> upload; a test video -> upload in parts -> processed; render before/after with defaults -> wait for `done`
 // -> check the MP4 with ffprobe; render carousel slides at 2x -> check the JPEGs and the
 // ZIP. If the fake engine is installed, its template and the
 // poster-frame preview are checked too. Everything the test creates is deleted again.
@@ -13,6 +13,8 @@ import {
   MediaAssetDtoSchema,
   PreviewDtoSchema,
   RenderJobDtoSchema,
+  UploadDtoSchema,
+  type UploadDto,
   type RenderJobDto,
 } from '@vgen/shared';
 import { z } from 'zod';
@@ -85,6 +87,66 @@ const upload = async (files: readonly string[]): Promise<string[]> => {
   const assets = await request(z.array(MediaAssetDtoSchema), '/media', { method: 'POST', body: form });
   created.media.push(...assets.map((asset) => asset.id));
   return assets.map((asset) => asset.id);
+};
+
+/**
+ * A video over one part, uploaded in parts (`/media/uploads`, the admin's way over a proxy):
+ * parts in reverse order, one part sent twice, then complete and wait for processing.
+ */
+const uploadInParts = async (dir: string): Promise<void> => {
+  const file = path.join(dir, 'parts.mp4');
+  // Lossless test pattern: ~4 MB a second at 1080p, so a few parts.
+  await run('ffmpeg', [
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=s=1920x1080:r=30',
+    '-t',
+    '4',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'ultrafast',
+    '-crf',
+    '0',
+    file,
+  ]);
+  const bytes = await import('node:fs/promises').then((fs) => fs.readFile(file));
+  const started = await postJson(UploadDtoSchema, '/media/uploads', {
+    fileName: 'parts.mp4',
+    size: bytes.length,
+    mime: 'video/mp4',
+  });
+  check(started.parts > 1, `upload in parts: ${String(started.parts)} parts`);
+  const put = async (index: number): Promise<number> => {
+    const part = bytes.subarray(index * started.partSize, (index + 1) * started.partSize);
+    const response = await fetch(`${API}/media/uploads/${started.id}/parts/${String(index)}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: part,
+    });
+    return response.status;
+  };
+  for (let index = started.parts - 1; index >= 0; index -= 1) await put(index);
+  check((await put(0)) === 204, 'upload in parts: a part sent again is accepted');
+  let state: UploadDto = await postJson(UploadDtoSchema, `/media/uploads/${started.id}/complete`, {});
+  const deadline = Date.now() + RENDER_TIMEOUT_MS;
+  while (state.status === 'processing' && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    state = await request(UploadDtoSchema, `/media/uploads/${started.id}`);
+  }
+  if (state.asset) created.media.push(state.asset.id);
+  check(
+    state.status === 'done',
+    `upload in parts: processed (${state.status}${state.error ? `: ${state.error}` : ''})`,
+  );
+  check(
+    state.asset?.kind === 'video' &&
+      state.asset.size === bytes.length &&
+      state.asset.video?.proxyUrl !== null,
+    'upload in parts: a video of the same size, with a proxy',
+  );
 };
 
 const waitForRender = async (id: string): Promise<RenderJobDto> => {
@@ -195,6 +257,9 @@ try {
   const engines = await request(z.array(EngineDtoSchema), '/engines');
   const [before, after] = await upload(await makePhotoPair(dir));
   if (!before || !after) throw new Error('upload returned no assets');
+
+  console.log('upload in parts:');
+  await uploadInParts(dir);
 
   console.log('before/after with defaults:');
   checkDelivery(

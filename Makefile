@@ -33,16 +33,20 @@ node_modules: .env
 
 .PHONY: up
 up: .env node_modules ## Start all services in the background
+	@if [[ ",$(COMPOSE_PROFILES)," == *,tunnel,* && -z "$(CLOUDFLARE_TUNNEL_TOKEN)" ]]; then \
+		echo "COMPOSE_PROFILES has 'tunnel' but CLOUDFLARE_TUNNEL_TOKEN is empty (.env)"; exit 1; fi
 	$(COMPOSE) up -d
 	@echo "Admin:   http://localhost:$(or $(ADMIN_HOST_PORT),5173)"
 	@echo "API:     http://localhost:$(or $(API_HOST_PORT),3800)/api/v1"
 	@echo "Swagger: http://localhost:$(or $(API_HOST_PORT),3800)/api/docs"
 	@sh scripts/lan-urls.sh $(or $(ADMIN_HOST_PORT),5173)
+	@$(if $(and $(ADMIN_PUBLIC_HOST),$(findstring tunnel,$(COMPOSE_PROFILES))),echo "Internet: https://$(ADMIN_PUBLIC_HOST)",true)
 
 .PHONY: url
-url: ## Print the admin URLs for this machine and for other devices on the local network
+url: ## Print the admin URLs for this machine, for other devices on the local network and on the internet
 	@echo "Admin:   http://localhost:$(or $(ADMIN_HOST_PORT),5173)"
 	@sh scripts/lan-urls.sh $(or $(ADMIN_HOST_PORT),5173)
+	@$(if $(and $(ADMIN_PUBLIC_HOST),$(findstring tunnel,$(COMPOSE_PROFILES))),echo "Internet: https://$(ADMIN_PUBLIC_HOST)",true)
 
 .PHONY: down
 down: ## Stop all services

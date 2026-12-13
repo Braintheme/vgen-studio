@@ -66,6 +66,50 @@ export type MediaAssetDto = z.infer<typeof MediaAssetDtoSchema>;
 /** Files one `POST /media` request accepts; clients upload larger selections in batches. */
 export const MAX_UPLOAD_FILES_PER_REQUEST = 10;
 
+/**
+ * Bytes one `POST /media` request should carry at most: a proxy in front of the API (Cloudflare)
+ * takes at most 100 MB per request. Larger files go in parts (`/media/uploads`).
+ */
+export const MAX_UPLOAD_BATCH_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Size of one part of an upload in parts (the last part is shorter). A dropped connection costs
+ * one part; small enough for a mobile network.
+ */
+export const UPLOAD_PART_BYTES = 8 * 1024 * 1024;
+
+/** Starts an upload in parts: the file is then sent with `PUT /media/uploads/:id/parts/:index`. */
+export const CreateUploadRequestSchema = z.object({
+  fileName: z.string().min(1).max(255),
+  size: z.number().int().positive(),
+  /** The browser's type of the file (a hint only: the API detects the type from the content). */
+  mime: z.string().max(255).default(''),
+});
+export type CreateUploadRequest = z.input<typeof CreateUploadRequestSchema>;
+
+/**
+ * `receiving`: parts are coming in; `processing`: all parts are in, the file is assembled and
+ * processed in the background (videos: poster, proxy, filmstrip); `done`: `asset` is the new
+ * file; `failed`: `error` says why.
+ */
+export const UPLOAD_STATUSES = ['receiving', 'processing', 'done', 'failed'] as const;
+export type UploadStatus = (typeof UPLOAD_STATUSES)[number];
+
+export const UploadDtoSchema = z.object({
+  id: z.uuid(),
+  fileName: z.string(),
+  size: z.number().int(),
+  partSize: z.number().int().positive(),
+  /** Number of parts the file is sent in. */
+  parts: z.number().int().positive(),
+  /** Indexes of the parts the API has (0-based). */
+  receivedParts: z.array(z.number().int().min(0)),
+  status: z.enum(UPLOAD_STATUSES),
+  asset: MediaAssetDtoSchema.nullable(),
+  error: z.string().nullable(),
+});
+export type UploadDto = z.infer<typeof UploadDtoSchema>;
+
 export const MEDIA_FILE_VARIANTS = ['original', 'preview', 'thumb', 'peaks', 'proxy', 'filmstrip'] as const;
 export type MediaFileVariant = (typeof MEDIA_FILE_VARIANTS)[number];
 

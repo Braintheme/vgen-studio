@@ -5,6 +5,8 @@ import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 
 const apiTarget = process.env['VITE_API_PROXY_TARGET'] ?? 'http://api:3000';
+/** The admin's address on the internet (a Cloudflare Tunnel, docs/development.md "Access over the internet"), if any. */
+const publicHost = process.env['ADMIN_PUBLIC_HOST']?.trim();
 
 export default defineConfig({
   plugins: [
@@ -27,8 +29,8 @@ export default defineConfig({
   server: {
     // `admin` is the service name inside the docker network (used by headless smoke checks);
     // `.local` names (Bonjour, e.g. `MacBook.local`) open the admin from phones on the same
-    // network. IP addresses are always allowed.
-    allowedHosts: ['localhost', 'admin', '.local'],
+    // network. IP addresses are always allowed. `ADMIN_PUBLIC_HOST`: the tunnel's host name.
+    allowedHosts: ['localhost', 'admin', '.local', ...(publicHost ? [publicHost] : [])],
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
     },
