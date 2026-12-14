@@ -33,7 +33,7 @@ Start with [README.md](README.md) (overview) and [docs/development.md](docs/deve
   existing templates (pin their `allowed` lists).
 - **Fonts**: only the installed ones (`packages/shared/src/fonts.ts`); a close match is fine.
 - **Photos**: JPEG/PNG/WebP only (no HEIC). Content/style split: per-video texts and media are
-  `content`; everything else (incl. before/after labels, music and the reusable clip titles of
+  `content` (so is the video's product, `productField()`: it belongs to one video, not a look); everything else (incl. before/after labels, music and the reusable clip titles of
   `preset-reel` / `preset-flip`) is `style` and goes into presets.
 - **Admin code**: strict layers, thin views, typed composables, presentational components;
   rules in [docs/frontend.md](docs/frontend.md) and `apps/admin/eslint.layers.js`.

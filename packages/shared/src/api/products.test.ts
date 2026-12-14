@@ -17,6 +17,9 @@ describe('product requests', () => {
     expect(valid('https://example.com/product/a/')).toBe(true);
     expect(valid('javascript:alert(1)')).toBe(false);
     expect(valid('example.com')).toBe(false);
+    expect(CreateProductRequestSchema.parse({ name: 'A', url: ' https://example.com/a ' }).url).toBe(
+      'https://example.com/a',
+    );
   });
 
   it('refuses an empty update and leaves out what was not sent', () => {

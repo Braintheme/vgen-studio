@@ -16,6 +16,8 @@ defineProps<{
   busy: boolean;
   /** Its finished file is being looked up. */
   downloading: boolean;
+  /** Some project's file is being looked up (one download at a time). */
+  downloadBusy: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -32,7 +34,7 @@ const emit = defineEmits<{
       v-if="project.lastRender?.status === 'done'"
       variant="outline"
       size="sm"
-      :disabled="downloading"
+      :disabled="busy || downloadBusy"
       :aria-label="`Download ${project.name}`"
       @click="emit('download', project)"
     >

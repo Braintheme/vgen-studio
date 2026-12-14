@@ -38,7 +38,7 @@ watch(open, (isOpen) => {
   Object.assign(form, { name, price, url, notes });
 });
 
-const parsed = computed(() => CreateProductRequestSchema.safeParse({ ...form, url: form.url.trim() }));
+const parsed = computed(() => CreateProductRequestSchema.safeParse(form));
 /** A blank name only keeps the button off; a wrong link needs a word. */
 const urlError = computed(
   () => parsed.value.error?.issues.find((issue) => issue.path[0] === 'url') !== undefined,

@@ -17,6 +17,8 @@ export interface ProjectColumnHandlers {
   readonly timeZone: string;
   readonly busy: () => boolean;
   readonly isDownloading: (id: string) => boolean;
+  /** A download is running (the buttons of every row wait). */
+  readonly downloadBusy: () => boolean;
   readonly isSelected: (id: string) => boolean;
   readonly onToggle: (project: ProjectDto) => void;
   readonly pageState: () => CheckState;
@@ -95,6 +97,7 @@ export const createProjectColumns = (handlers: ProjectColumnHandlers): ColumnDef
         project: row.original,
         busy: handlers.busy(),
         downloading: handlers.isDownloading(row.original.id),
+        downloadBusy: handlers.downloadBusy(),
         onDownload: handlers.onDownload,
         onRender: handlers.onRender,
         onDuplicate: handlers.onDuplicate,

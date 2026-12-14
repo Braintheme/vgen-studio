@@ -9,7 +9,12 @@ import { NO_PRODUCT_VALUE } from '@/features/compose/constants';
 /** The product the video is made for, under the presets. */
 defineProps<{
   products: readonly ProductDto[];
+  /** The id the video holds, also when that product was deleted. */
+  selectedId: string | null;
   selected: ProductDto | null;
+  /** The video's product was deleted: "No product" clears it. */
+  missing: boolean;
+  loading: boolean;
 }>();
 
 const emit = defineEmits<{ select: [id: string | null]; add: []; edit: [] }>();
@@ -23,10 +28,16 @@ const onSelect = (value: unknown): void => {
   <Card class="py-3">
     <CardContent class="flex flex-wrap items-center gap-2 px-4">
       <Package class="size-4 text-muted-foreground" />
-      <Select :model-value="selected?.id ?? NO_PRODUCT_VALUE" @update:model-value="onSelect">
+      <Select
+        :model-value="selectedId ?? NO_PRODUCT_VALUE"
+        :disabled="loading"
+        @update:model-value="onSelect"
+      >
         <SelectTrigger class="min-w-48 flex-1 sm:max-w-96" aria-label="Product">
           <SelectValue>
-            <span class="truncate">{{ selected?.name ?? 'No product' }}</span>
+            <span v-if="loading" class="truncate text-muted-foreground">Loading products…</span>
+            <span v-else-if="missing" class="truncate text-destructive">Deleted product</span>
+            <span v-else class="truncate">{{ selected?.name ?? 'No product' }}</span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent>

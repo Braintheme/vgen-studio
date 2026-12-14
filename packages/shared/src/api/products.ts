@@ -20,10 +20,15 @@ export const MAX_PRODUCT_PRICE = 32;
 export const MAX_PRODUCT_NOTES = 8000;
 
 /** The admin shows it as a link, so only web addresses. */
-const ProductUrlSchema = z.union([
-  z.literal(''),
-  z.url({ protocol: /^https?$/, error: 'Enter a full link: https://…' }).max(2048),
-]);
+const ProductUrlSchema = z
+  .string()
+  .trim()
+  .pipe(
+    z.union([
+      z.literal(''),
+      z.url({ protocol: /^https?$/, error: 'Enter a full link: https://…' }).max(2048),
+    ]),
+  );
 
 const NameSchema = z.string().trim().min(1).max(MAX_PRODUCT_NAME);
 const PriceSchema = z.string().trim().max(MAX_PRODUCT_PRICE);

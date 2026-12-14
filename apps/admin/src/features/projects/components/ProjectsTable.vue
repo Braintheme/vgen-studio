@@ -60,6 +60,7 @@ const columns = computed(() =>
     timeZone: props.timeZone,
     busy: () => props.busy,
     isDownloading: (id) => props.downloadingId === id,
+    downloadBusy: () => props.downloadingId !== null,
     isSelected: (id) => props.isSelected(id),
     onToggle: (project) => {
       emit('toggle', project);
