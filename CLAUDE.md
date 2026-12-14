@@ -13,9 +13,16 @@ Start with [README.md](README.md) (overview) and [docs/development.md](docs/deve
   one fact or one instruction per sentence, active voice, imperative for actions. Same word for the
   same thing. Lists and tables over prose. Give results, numbers, file paths; state what failed and
   what was not done.
-- **Git**: do not run git commands (not even read-only) unless the owner explicitly asks for a
-  git action in the current conversation. No git-dependent scripts or tooling, except
-  `scripts/auto-update.sh` (agreed: the render laptop pulls `main` by itself).
+- **Git**: do not run git commands (not even read-only) unless the person you work for explicitly
+  asks for a git action in the current conversation. A request for a code review of a change
+  (`/code-review`), a commit or a push is such a request. No git-dependent scripts or tooling,
+  except `scripts/auto-update.sh` (agreed: the render laptop pulls `main` by itself).
+- **Review before every commit** (everyone: the owner, other developers, their Claude): follow
+  [docs/development.md "Before a commit"](docs/development.md#before-a-commit) (deep review, fixes,
+  one more review, `make check`, a PR that lists the findings). Never create commits directly on
+  `main`: changes reach `main` only by merging a reviewed PR. Claude commits and pushes only
+  after the person it works for has seen and tested the change, unless that person says to skip
+  it; the owner tests every branch before merging it.
 - **pnpm only**: never npm/npx in docs, scripts, Makefile or Dockerfiles; use `pnpm`,
   `pnpm exec`, `pnpm dlx`. Versions come from the `catalog:` in `pnpm-workspace.yaml`
   (`catalog-mode=strict`). **Remotion and zod are upgraded together.**
@@ -23,8 +30,8 @@ Start with [README.md](README.md) (overview) and [docs/development.md](docs/deve
   workable with 8 GB of memory.
 - **Plan first** for new work; stop and ask only on decisions that are missing from, or
   contradict, the agreed plan, and list such questions in the report.
-- **Before and after any dependency upgrade: `make check`** (lint, unit tests, check-jitter,
-  e2e). `make lint` and `make test` must pass for every change.
+- **Before and after any dependency upgrade, and before every commit: `make check`** (lint, unit
+  tests, check-jitter, e2e).
 - **Templates from references**: every new reference video becomes a **new, separate template**
   (`/template-from-reference`). Existing templates are kept and improved, never cloned into
   variants. Shared building blocks go to `packages/engines/remotion/src/core`.

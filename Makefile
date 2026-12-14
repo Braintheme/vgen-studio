@@ -177,7 +177,7 @@ format: ## Auto-fix lint and formatting issues
 	$(RUN_TOOLS) pnpm lint:fix
 
 .PHONY: check
-check: .env node_modules ## ALL checks (required before and after upgrading dependencies): lint, test, check-jitter, test-e2e
+check: .env node_modules ## ALL checks (before every commit, and before and after upgrading dependencies): lint, test, check-jitter, test-e2e
 	@echo "==> 1/4 lint (catalog, ESLint, Prettier, types)"
 	@$(MAKE) --no-print-directory lint
 	@echo "==> 2/4 unit tests"

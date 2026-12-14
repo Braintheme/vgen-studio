@@ -200,22 +200,22 @@ Code changes go through a PR from the development laptop.
 
 ## Commands
 
-| Command                                                                                     | What it does                                                                                   |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `make up` / `make down` / `make restart [s=api]`                                            | start (background) / stop / restart services                                                   |
-| `make build` / `make rebuild`                                                               | build dev images / rebuild without cache and start                                             |
-| `make logs [s=api]` / `make ps` / `make shell s=api`                                        | logs, status, shell in a container                                                             |
-| `make clear`                                                                                | delete containers, volumes (database, media) and build outputs (asks first)                    |
-| `make migrate` / `make migration-generate name=AddFoo` / `make migration-revert`            | database migrations                                                                            |
-| `make seed`                                                                                 | default presets + music from `./seed` (idempotent)                                             |
-| `make check`                                                                                | **all checks** (lint, test, check-jitter, test-e2e); required before/after dependency upgrades |
-| `make test` / `make test-e2e`                                                               | unit tests / end-to-end smoke on the running stack                                             |
-| `make check-jitter`                                                                         | render check: slowly moving overlays must not judder (after Remotion/Chromium upgrades)        |
-| `make lint` / `make format`                                                                 | catalog check, ESLint, Prettier, type checks / auto-fix                                        |
-| `make studio` / `make fixtures` / `make demo`                                               | template development (below)                                                                   |
-| `make fake-on` / `make fake-off`                                                            | show / hide the fake dev-stub engine (hidden by default)                                       |
-| `make render args="..."`                                                                    | render through the real queue and worker, without the API                                      |
-| `make prod-build` / `make prod-up` / `make prod-seed` / `make prod-logs` / `make prod-down` | production images (below)                                                                      |
+| Command                                                                                     | What it does                                                                                 |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `make up` / `make down` / `make restart [s=api]`                                            | start (background) / stop / restart services                                                 |
+| `make build` / `make rebuild`                                                               | build dev images / rebuild without cache and start                                           |
+| `make logs [s=api]` / `make ps` / `make shell s=api`                                        | logs, status, shell in a container                                                           |
+| `make clear`                                                                                | delete containers, volumes (database, media) and build outputs (asks first)                  |
+| `make migrate` / `make migration-generate name=AddFoo` / `make migration-revert`            | database migrations                                                                          |
+| `make seed`                                                                                 | default presets + music from `./seed` (idempotent)                                           |
+| `make check`                                                                                | **all checks** (lint, test, check-jitter, test-e2e); before every commit and around upgrades |
+| `make test` / `make test-e2e`                                                               | unit tests / end-to-end smoke on the running stack                                           |
+| `make check-jitter`                                                                         | render check: slowly moving overlays must not judder (after Remotion/Chromium upgrades)      |
+| `make lint` / `make format`                                                                 | catalog check, ESLint, Prettier, type checks / auto-fix                                      |
+| `make studio` / `make fixtures` / `make demo`                                               | template development (below)                                                                 |
+| `make fake-on` / `make fake-off`                                                            | show / hide the fake dev-stub engine (hidden by default)                                     |
+| `make render args="..."`                                                                    | render through the real queue and worker, without the API                                    |
+| `make prod-build` / `make prod-up` / `make prod-seed` / `make prod-logs` / `make prod-down` | production images (below)                                                                    |
 
 ## Template development
 
@@ -283,7 +283,7 @@ curl -N localhost:3800/api/v1/renders/<renderId>/events
 **`make check` runs everything**: lint (catalog check, ESLint, Prettier, type checks), unit
 tests, `check-jitter` and the end-to-end smoke (it starts the stack if needed and waits until it is
 healthy), and stops at the first failure. It is **required before and after upgrading any
-dependency** (see [Version pinning](#version-pinning-read-before-upgrading-dependencies)).
+dependency** and before every commit (see [Before a commit](#before-a-commit) and [Version pinning](#version-pinning-read-before-upgrading-dependencies)).
 
 - `make test`: unit tests (Vitest): props schemas and sanitizing, timelines, registries, catalog
   isomorphism, queue consumer decisions, services of the API, schema-driven form builder, ffmpeg
@@ -296,6 +296,34 @@ dependency** (see [Version pinning](#version-pinning-read-before-upgrading-depen
 - `make check-jitter`: renders the slow drift of an overlay label as lossless stills and fails
   when its motion snaps to the pixel grid (limits and calibration in
   `packages/engines/remotion/src/testing/motion-metrics.ts`).
+
+## Before a commit
+
+Every change gets a deep review before it is committed, whoever makes it (the owner, another
+developer, Claude), so that nothing has to be redone after the merge. Severities:
+
+- **important**: a bug the change adds or makes worse, or a broken rule from `CLAUDE.md` /
+  [frontend.md](frontend.md);
+- **pre_existing**: a bug that was there before the change;
+- **nit**: a minor issue (naming, a small gap, style).
+
+1. **Review** the whole change: in Claude Code `/code-review high`; without it, read the full diff
+   by hand for bugs, broken rules and missing tests, and sort what you find by the severities above.
+2. **Fix**: every `important` finding is fixed (if one cannot be, ask the owner first and put the
+   reason in the PR). A `nit` in the changed lines is fixed. Other nits and `pre_existing` findings
+   go to [backlog.md](backlog.md) and get one line in the PR. A fix must not change other
+   templates' behaviour (prove it as in `CLAUDE.md` "Checking that a template did not change").
+3. **Review again, once**, the whole change with the fixes. If it finds a new `important`
+   finding, fix it, note it in the PR and stop there (no third full review).
+4. **Checks**: `make check` (lint, unit tests, check-jitter, e2e; it starts the stack itself) and,
+   for admin changes, `make admin-check`. If a check makes you change logic, look over that
+   change (formatting alone needs no review).
+5. **Commit** on a `feature/<topic>` branch, never directly on `main` (the render laptop pulls
+   `main` every 2 minutes). Push the branch (to your fork without write access) and open a PR
+   against `main` that lists what the review found and how it was fixed.
+6. **Test and merge**: the owner tests the branch before merging it. When Claude makes the change,
+   it commits and pushes only after the person it works for has seen and tested it, unless that
+   person says to skip that.
 
 ## Rendering without the UI
 
