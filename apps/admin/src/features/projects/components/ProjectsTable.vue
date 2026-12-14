@@ -14,6 +14,8 @@ const props = defineProps<{
   rows: ProjectDto[];
   loading: boolean;
   busy: boolean;
+  /** The project whose finished file is being looked up. */
+  downloadingId: string | null;
   templateNames: ReadonlyMap<string, string>;
   presetNames: ReadonlyMap<string, string>;
   /** Changes the empty state: "nothing matches" instead of "nothing yet". */
@@ -29,6 +31,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  download: [project: ProjectDto];
   render: [project: ProjectDto];
   duplicate: [project: ProjectDto];
   remove: [project: ProjectDto];
@@ -56,6 +59,8 @@ const columns = computed(() =>
     presetName: (id) => (id ? (props.presetNames.get(id) ?? null) : null),
     timeZone: props.timeZone,
     busy: () => props.busy,
+    isDownloading: (id) => props.downloadingId === id,
+    downloadBusy: () => props.downloadingId !== null,
     isSelected: (id) => props.isSelected(id),
     onToggle: (project) => {
       emit('toggle', project);
@@ -63,6 +68,9 @@ const columns = computed(() =>
     pageState: () => props.pageState,
     onTogglePage: () => {
       emit('togglePage');
+    },
+    onDownload: (project) => {
+      emit('download', project);
     },
     onRender: (project) => {
       emit('render', project);

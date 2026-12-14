@@ -52,6 +52,9 @@ export const SCALE_OPTIONS = [
 /** Select value for "no preset" (select items cannot hold null). */
 export const NO_PRESET_VALUE = 'none';
 
+/** Select value for "no product". */
+export const NO_PRODUCT_VALUE = 'none';
+
 /** Select value for "use the library default track". */
 export const DEFAULT_TRACK_VALUE = 'library-default';
 

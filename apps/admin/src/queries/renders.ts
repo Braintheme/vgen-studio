@@ -73,6 +73,17 @@ export const useReadyRendersLoader = (): ((query: RenderReadyQuery) => Promise<R
     });
 };
 
+/** Loads one render on demand (a project's finished file); always fresh. */
+export const useRenderLoader = (): ((id: string) => Promise<RenderJobDto>) => {
+  const client = useQueryClient();
+  return (id) =>
+    client.query({
+      queryKey: queryKeys.renders.detail(id),
+      queryFn: ({ signal }) => rendersApi.get(id, { signal }),
+      staleTime: 0,
+    });
+};
+
 /** Applies a render update to every cached list page and to the detail cache. */
 const patchRenderCaches = (
   client: QueryClient,

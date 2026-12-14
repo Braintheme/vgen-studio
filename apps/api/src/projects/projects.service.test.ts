@@ -1,5 +1,5 @@
 import type { MediaAssetEntity, ProjectEntity } from '@vgen/db';
-import type { StylePresetDto } from '@vgen/shared';
+import { sanitizeMediaRefs, sanitizeTemplateSettings, type StylePresetDto } from '@vgen/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { NotFoundError, ValidationFailedError } from '../common/errors.js';
 import type { MediaService } from '../media/media.service.js';
@@ -269,6 +269,42 @@ describe('ProjectsService.update', () => {
       updatedAt: expect.any(Date) as Date,
       templateVersion: createTestCatalog().getTemplate('before-after').version,
     });
+  });
+
+  it('keeps updatedAt when nothing on the frame changes (a newer version refit, the product)', async () => {
+    const { service, repository, stored } = setup();
+    const template = createTestCatalog().getTemplate('marketing-reel');
+    // Stored by an older version: only what differed from its defaults then.
+    stored.set(
+      P1,
+      projectEntity({ templateId: 'marketing-reel', templateVersion: '1.0.0', settings: {}, media: {} }),
+    );
+    const refit = sanitizeTemplateSettings(template, {}).value;
+    const product = '0b9c7f4e-2d1a-4c3b-9e8f-1a2b3c4d5e6f';
+    const withProduct = { ...refit, params: { ...refit.params, product } };
+
+    await service.update(P1, { settings: refit, media: {} });
+    expect(repository.update).toHaveBeenLastCalledWith(P1, {
+      settings: refit,
+      media: sanitizeMediaRefs(template, {}),
+      templateVersion: template.version,
+    });
+
+    await service.update(P1, { settings: withProduct });
+    expect(repository.update).toHaveBeenLastCalledWith(P1, {
+      settings: withProduct,
+      templateVersion: template.version,
+    });
+
+    await service.update(P1, { settings: { ...refit, format: '1:1' } });
+    expect(repository.update).toHaveBeenLastCalledWith(P1, {
+      settings: { ...refit, format: '1:1' },
+      updatedAt: expect.any(Date) as Date,
+      templateVersion: template.version,
+    });
+
+    await service.update(P1, { quality: 'social' });
+    expect(repository.update).toHaveBeenLastCalledWith(P1, { quality: 'social' });
   });
 });
 

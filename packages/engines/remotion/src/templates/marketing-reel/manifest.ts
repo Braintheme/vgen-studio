@@ -1,4 +1,4 @@
-import { defineTemplate, FORMATS } from '@vgen/shared';
+import { defineTemplate, FORMATS, PRODUCT_PATH, productField } from '@vgen/shared';
 import { z } from 'zod';
 import {
   SCENE_LIST_HIDDEN_STYLE,
@@ -22,7 +22,7 @@ import { sceneTimeline, settledFrame, type SceneTimeline } from '../../core/scen
 export const marketingReelTemplate = defineTemplate({
   id: 'marketing-reel',
   engine: 'remotion',
-  version: '1.0.0',
+  version: '1.1.0',
   name: 'Marketing Reel',
   thumbnailUrl: '/template-previews/marketing-reel.jpg',
   description:
@@ -34,6 +34,7 @@ export const marketingReelTemplate = defineTemplate({
   params: {
     scenes: scenesField(),
     text: textStyleParam(),
+    product: productField(),
     photoPush: z
       .boolean()
       .default(true)
@@ -45,7 +46,8 @@ export const marketingReelTemplate = defineTemplate({
     style: { colors: { background: '#000000' } },
   },
   ui: {
-    hiddenFields: ['durationSec', ...SCENE_LIST_HIDDEN_STYLE],
+    // The product has its own bar above the settings.
+    hiddenFields: ['durationSec', PRODUCT_PATH, ...SCENE_LIST_HIDDEN_STYLE],
     groups: [...sceneListGroups('video'), { id: 'motion', label: 'Motion', fields: ['params.photoPush'] }],
   },
   resolveMetadata: (props) => ({

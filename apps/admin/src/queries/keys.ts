@@ -41,6 +41,9 @@ export const queryKeys = {
     days: (query: ProjectDaysQuery) => [...queryKeys.projects.dayCounts(), query] as const,
     selectable: (query: ProjectSelectableQuery) => [...queryKeys.projects.all, 'selectable', query] as const,
   },
+  products: {
+    all: ['products'] as const,
+  },
   templates: {
     all: ['templates'] as const,
     list: (engine?: string) => [...queryKeys.templates.all, 'list', engine ?? 'all'] as const,

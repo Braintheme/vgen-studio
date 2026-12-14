@@ -1,4 +1,4 @@
-import { defineTemplate, FORMATS } from '@vgen/shared';
+import { defineTemplate, FORMATS, PRODUCT_PATH, productField } from '@vgen/shared';
 import type { z } from 'zod';
 import {
   SCENE_LIST_HIDDEN_STYLE,
@@ -19,7 +19,7 @@ import {
 export const marketingSlidesTemplate = defineTemplate({
   id: 'marketing-slides',
   engine: 'remotion',
-  version: '1.0.0',
+  version: '1.1.0',
   name: 'Marketing Slides',
   thumbnailUrl: '/template-previews/marketing-slides.jpg',
   description:
@@ -31,14 +31,15 @@ export const marketingSlidesTemplate = defineTemplate({
   // Images have no length: one frame per scene (see resolveMetadata).
   duration: { default: 1, min: 1, max: 1 },
   texts: sceneListTexts(),
-  params: { scenes: slidesField(), text: textStyleParam() },
+  params: { scenes: slidesField(), text: textStyleParam(), product: productField() },
   defaults: {
     format: '4:5',
     music: { enabled: false },
     style: { colors: { background: '#000000' } },
   },
   ui: {
-    hiddenFields: [...SCENE_LIST_HIDDEN_STYLE],
+    // The product has its own bar above the settings.
+    hiddenFields: [PRODUCT_PATH, ...SCENE_LIST_HIDDEN_STYLE],
     groups: sceneListGroups('stills'),
   },
   resolveMetadata: (props) => ({

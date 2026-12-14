@@ -1,9 +1,12 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import type { MediaAssetEntity, ProjectEntity } from '@vgen/db';
 import {
   copyName,
   deepMerge,
   extractPresetProps,
+  PRODUCT_PATH,
+  sanitizeTemplateSettings,
   resolveTemplateDefaults,
   sanitizeMediaRefs,
   slotAccepts,
@@ -35,6 +38,24 @@ import { ProjectsRepository } from './projects.repository.js';
 
 type CreateProjectInput = z.output<typeof CreateProjectRequestSchema>;
 type MediaInput = NonNullable<CreateProjectRequest['media']>;
+
+/** Settings paths that nothing on the frame depends on: changing them leaves the render as it is. */
+const OFF_FRAME_PATHS = [PRODUCT_PATH] as const;
+
+/** The settings without the off-frame paths (and JSON-clean: `undefined` keys drop). */
+const onFrame = (settings: unknown): unknown => {
+  const without = (node: unknown, keys: readonly string[]): unknown => {
+    const [key, ...rest] = keys;
+    if (key === undefined || typeof node !== 'object' || node === null || Array.isArray(node)) return node;
+    return Object.fromEntries(
+      Object.entries(node).flatMap(([name, value]) =>
+        name !== key ? [[name, value]] : rest.length === 0 ? [] : [[name, without(value, rest)]],
+      ),
+    );
+  };
+  const clean: unknown = JSON.parse(JSON.stringify(settings ?? {}));
+  return OFF_FRAME_PATHS.reduce((node, path) => without(node, path.split('.')), clean);
+};
 
 const isForeignKeyError = (error: unknown): boolean =>
   error instanceof QueryFailedError && (error.driverError as { code?: unknown }).code === '23503';
@@ -156,20 +177,34 @@ export class ProjectsService {
   async update(id: string, patch: UpdateProjectRequest): Promise<ProjectDto> {
     const project = await this.require(id);
     const template = this.catalog.getTemplate(project.templateId);
-    const contentChanged = (['settings', 'media', 'quality', 'scale', 'presetId'] as const).some(
-      (key) => patch[key] !== undefined,
-    );
+    const media =
+      patch.media === undefined
+        ? undefined
+        : (sanitizeMediaRefs(template, patch.media) as ProjectEntity['media']);
+    // "Edited since render" follows what the frame shows: a save that only adds a newer
+    // template's defaults, or picks the video's product, keeps `updatedAt`. Both sides are
+    // brought to the current template first (the stored ones may be of an older version).
+    const fitted = (settings: unknown): unknown =>
+      onFrame(sanitizeTemplateSettings(template, settings).value);
+    const contentChanged =
+      (patch.settings !== undefined &&
+        !isDeepStrictEqual(fitted(patch.settings), fitted(project.settings))) ||
+      (media !== undefined && !isDeepStrictEqual(media, sanitizeMediaRefs(template, project.media))) ||
+      (patch.quality !== undefined && patch.quality !== project.quality) ||
+      (patch.scale !== undefined && patch.scale !== project.scale) ||
+      (patch.presetId !== undefined && patch.presetId !== project.presetId);
+    // The stored content now fits this template version (no "template was updated" notice again).
+    const refitted = patch.settings !== undefined || media !== undefined;
     await this.repository
       .update(id, {
         ...(patch.name === undefined ? {} : { name: patch.name }),
         ...(patch.settings === undefined ? {} : { settings: patch.settings }),
-        ...(patch.media === undefined
-          ? {}
-          : { media: sanitizeMediaRefs(template, patch.media) as ProjectEntity['media'] }),
+        ...(media === undefined ? {} : { media }),
         ...(patch.quality === undefined ? {} : { quality: patch.quality }),
         ...(patch.scale === undefined ? {} : { scale: patch.scale }),
         ...(patch.presetId === undefined ? {} : { presetId: patch.presetId }),
-        ...(contentChanged ? { updatedAt: new Date(), templateVersion: template.version } : {}),
+        ...(contentChanged ? { updatedAt: new Date() } : {}),
+        ...(contentChanged || refitted ? { templateVersion: template.version } : {}),
       })
       .catch((error: unknown) => {
         if (isForeignKeyError(error)) {

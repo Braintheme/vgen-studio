@@ -260,6 +260,9 @@ project from what is on screen (`useSaveAsProject`) and opens it; the browser dr
 - **Status.** Each project carries its newest render (`render_job.project_id`, SET NULL when the
   project is deleted: renders stay). `updated_at` moves on content changes only (not on rename):
   "edited since render" = `updated_at` later than the last render's start.
+- **Download.** A row whose last render is done has a "Download" button (`useProjectDownload`): the
+  video, or the ZIP of an image render; it marks the render as downloaded, and says so when the
+  project was edited after that render.
 - **Bulk.** `POST /projects/render { ids }` builds every render exactly as the editor does
   (`props = { ...settings, media }`) and reports the projects that could not start
   (`Missing media: …`, invalid settings) without stopping the others. `GET /projects/days?tz=` and
@@ -280,6 +283,8 @@ A script prepares projects; the owner reviews them in the editor and renders. Al
 3. **Music**: `GET /music` (the library); a template's music is `music: { trackId, startSec, … }`
    (`trackId: null` = the library's default track). **Media groups**: `GET /media-groups` (name +
    files in order), e.g. a preset's settings screenshots for a list slot.
+   **Products**: `GET /products` (what the owner sells, with notes for the texts); the video keeps
+   its product's id in `params.product` (`marketing-reel`, `marketing-slides`).
 4. **Media**: `POST /media` (multipart, field `files`, up to 10 per request; JPEG / PNG / WebP photos,
    videos) → assets with `id`, `originalName`, `kind`. Uploads get previews, a proxy and a
    filmstrip in the background; files already uploaded are listed by `GET /media`.

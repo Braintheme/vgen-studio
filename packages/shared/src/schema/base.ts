@@ -215,6 +215,16 @@ export const imageAssetField = (options: ImageAssetOptions) =>
       ...(options.hint === undefined ? {} : { hint: options.hint }),
     });
 
+/** Where a template keeps the product its video is made for; the editor's product bar looks here. */
+export const PRODUCT_PATH = 'params.product';
+
+/**
+ * The product the video is made for (content: presets leave it alone), `null`: none. Opt-in, as
+ * `params.product`. Nothing on the frame depends on it: it keeps the video and its product together.
+ */
+export const productField = () =>
+  z.uuid().nullable().default(null).meta({ title: 'Product', scope: 'content', widget: 'product' });
+
 /** Library tracks of the enabled cues (for `TemplateDefinition.soundTracks`). */
 export const soundEffectTracks = (
   cues: Readonly<Record<string, SoundEffect>>,

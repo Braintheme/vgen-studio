@@ -29,6 +29,8 @@ export type FieldWidget =
   | 'sound-effect'
   /** A library photo or PNG kept with the settings (asset id or null, see `imageAssetField`). */
   | 'image-asset'
+  /** A product the video is made for (id or null, see `productField`): the editor's product bar. */
+  | 'product'
   /** `{ shadows, midtones, highlights }` of `{ hue, amount }`: Final Cut-like colour wheels. */
   | 'color-wheels'
   /**

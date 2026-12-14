@@ -16,10 +16,14 @@ export interface ProjectColumnHandlers {
   readonly presetName: (presetId: string | null) => string | null;
   readonly timeZone: string;
   readonly busy: () => boolean;
+  readonly isDownloading: (id: string) => boolean;
+  /** A download is running (the buttons of every row wait). */
+  readonly downloadBusy: () => boolean;
   readonly isSelected: (id: string) => boolean;
   readonly onToggle: (project: ProjectDto) => void;
   readonly pageState: () => CheckState;
   readonly onTogglePage: () => void;
+  readonly onDownload: (project: ProjectDto) => void;
   readonly onRender: (project: ProjectDto) => void;
   readonly onDuplicate: (project: ProjectDto) => void;
   readonly onRemove: (project: ProjectDto) => void;
@@ -87,11 +91,14 @@ export const createProjectColumns = (handlers: ProjectColumnHandlers): ColumnDef
   {
     id: 'actions',
     header: '',
-    size: 56,
+    size: 160,
     cell: ({ row }) =>
       h(ProjectRowActions, {
         project: row.original,
         busy: handlers.busy(),
+        downloading: handlers.isDownloading(row.original.id),
+        downloadBusy: handlers.downloadBusy(),
+        onDownload: handlers.onDownload,
         onRender: handlers.onRender,
         onDuplicate: handlers.onDuplicate,
         onRemove: handlers.onRemove,

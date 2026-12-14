@@ -1,4 +1,4 @@
-import { parseTemplateProps, pickByScope } from '@vgen/shared';
+import { parseTemplateProps, pickByScope, PRODUCT_PATH } from '@vgen/shared';
 import { describe, expect, it } from 'vitest';
 import { sceneLayersOf } from '../../core/scene-list/fields.js';
 import { marketingSlidesTemplate } from '../marketing-slides/manifest.js';
@@ -63,6 +63,17 @@ describe('marketing-reel', () => {
       texts: { cta: settings.texts.cta },
       params: { scenes: settings.params.scenes },
     });
+  });
+
+  it('keeps its product out of presets and off the settings form', () => {
+    const product = asset(9);
+    for (const template of [marketingReelTemplate, marketingSlidesTemplate]) {
+      expect(parseTemplateProps(template, { media: { scenes } }).data?.params.product).toBeNull();
+      expect(pickByScope(template.settingsSchema, { params: { product } }, 'content')).toEqual({
+        params: { product },
+      });
+      expect(template.ui?.hiddenFields).toContain(PRODUCT_PATH);
+    }
   });
 
   it('declares item settings for its scenes', () => {
