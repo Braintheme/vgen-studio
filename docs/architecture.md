@@ -260,6 +260,9 @@ project from what is on screen (`useSaveAsProject`) and opens it; the browser dr
 - **Status.** Each project carries its newest render (`render_job.project_id`, SET NULL when the
   project is deleted: renders stay). `updated_at` moves on content changes only (not on rename):
   "edited since render" = `updated_at` later than the last render's start.
+- **Download.** A row whose last render is done has a "Download" button (`useProjectDownload`): the
+  video, or the ZIP of an image render; it marks the render as downloaded, and says so when the
+  project was edited after that render.
 - **Bulk.** `POST /projects/render { ids }` builds every render exactly as the editor does
   (`props = { ...settings, media }`) and reports the projects that could not start
   (`Missing media: …`, invalid settings) without stopping the others. `GET /projects/days?tz=` and

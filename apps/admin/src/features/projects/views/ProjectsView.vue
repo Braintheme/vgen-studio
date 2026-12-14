@@ -13,6 +13,7 @@ import ProjectsTable from '@/features/projects/components/ProjectsTable.vue';
 import { useDuplicateProject } from '@/features/projects/composables/useDuplicateProject';
 import { useNewProject } from '@/features/projects/composables/useNewProject';
 import { useProjectActions } from '@/features/projects/composables/useProjectActions';
+import { useProjectDownload } from '@/features/projects/composables/useProjectDownload';
 import { useProjectSelection } from '@/features/projects/composables/useProjectSelection';
 import { useProjectsTable } from '@/features/projects/composables/useProjectsTable';
 
@@ -39,6 +40,7 @@ const {
 } = useProjectsTable();
 const selection = useProjectSelection({ rows, scope, timeZone, days });
 const actions = useProjectActions(selection);
+const { download, downloadingId } = useProjectDownload();
 const newProject = useNewProject();
 const duplication = useDuplicateProject();
 const { sourceName: duplicateSource, suggestedName: duplicateName, busy: duplicating } = duplication;
@@ -78,6 +80,7 @@ const { open: newProjectOpen, groups: newProjectGroups, creating } = newProject;
     :rows="rows"
     :loading="isLoading"
     :busy="busy"
+    :downloading-id="downloadingId"
     :template-names="templateNames"
     :preset-names="presetNames"
     :filtered="hasFilters"
@@ -87,6 +90,7 @@ const { open: newProjectOpen, groups: newProjectGroups, creating } = newProject;
     :page-state="selection.pageState.value"
     :day-state="selection.dayState"
     :selecting="selecting"
+    @download="download"
     @render="actions.renderOne"
     @duplicate="duplication.start"
     @remove="actions.removeOne"
