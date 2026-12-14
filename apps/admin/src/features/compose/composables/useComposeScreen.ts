@@ -24,6 +24,7 @@ import { useComposeForm } from './useComposeForm';
 import { useComposeMusic, type ComposeMusicState } from './useComposeMusic';
 import { useComposePresets, type ComposePresetsState } from './useComposePresets';
 import { useComposePreview } from './useComposePreview';
+import { useComposeProduct, type ComposeProductState } from './useComposeProduct';
 import { useComposeVideoRanges } from './useComposeVideoRanges';
 import { usePreviewTargets, type PreviewTargetsState } from './usePreviewTargets';
 import { useSettingsJump, type SettingsJumpState } from './useSettingsJump';
@@ -52,6 +53,8 @@ export interface ComposeScreenReady {
   /** The media dialog of photo / video slots (library, upload). */
   readonly picker: MediaPickerState;
   readonly presets: ComposePresetsState;
+  /** The product the video is made for (`enabled` false for templates without one). */
+  readonly product: ComposeProductState;
   readonly music: Omit<ComposeMusicState, 'previewAudio'>;
   /** Files of list slots with item settings, by the path of their settings array. */
   readonly slotItems: ComputedRef<Readonly<Record<string, SlotItemsView>>>;
@@ -258,6 +261,11 @@ export const useComposeScreen = (
     media,
     picker,
     presets,
+    product: useComposeProduct({
+      schema: form.schema,
+      values: form.values,
+      setFieldValue: form.setFieldValue,
+    }),
     music,
     videoSources: videoRanges.sources,
     settingsImages,

@@ -6,6 +6,7 @@ import { AddProjects1795100000000 } from './1795100000000-AddProjects.js';
 import { AddMediaGroups1795200000000 } from './1795200000000-AddMediaGroups.js';
 import { AddAppSettings1795300000000 } from './1795300000000-AddAppSettings.js';
 import { AddMediaCapture1795400000000 } from './1795400000000-AddMediaCapture.js';
+import { AddProducts1795500000000 } from './1795500000000-AddProducts.js';
 
 // Every migration must be registered here (generated files are added by hand).
 export const MIGRATIONS: Array<new () => MigrationInterface> = [
@@ -16,4 +17,5 @@ export const MIGRATIONS: Array<new () => MigrationInterface> = [
   AddMediaGroups1795200000000,
   AddAppSettings1795300000000,
   AddMediaCapture1795400000000,
+  AddProducts1795500000000,
 ];

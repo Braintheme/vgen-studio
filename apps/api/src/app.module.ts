@@ -13,6 +13,7 @@ import { PixabayModule } from './pixabay/pixabay.module.js';
 import { StockModule } from './stock/stock.module.js';
 import { PresetsModule } from './presets/presets.module.js';
 import { PreviewsModule } from './previews/previews.module.js';
+import { ProductsModule } from './products/products.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -45,6 +46,7 @@ import { TemplatesModule } from './templates/templates.module.js';
     PreviewsModule,
     RendersModule,
     ProjectsModule,
+    ProductsModule,
     PixabayModule,
     StockModule,
   ],

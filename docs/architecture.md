@@ -280,6 +280,8 @@ A script prepares projects; the owner reviews them in the editor and renders. Al
 3. **Music**: `GET /music` (the library); a template's music is `music: { trackId, startSec, … }`
    (`trackId: null` = the library's default track). **Media groups**: `GET /media-groups` (name +
    files in order), e.g. a preset's settings screenshots for a list slot.
+   **Products**: `GET /products` (what the owner sells, with notes for the texts); the video keeps
+   its product's id in `params.product` (`marketing-reel`, `marketing-slides`).
 4. **Media**: `POST /media` (multipart, field `files`, up to 10 per request; JPEG / PNG / WebP photos,
    videos) → assets with `id`, `originalName`, `kind`. Uploads get previews, a proxy and a
    filmstrip in the background; files already uploaded are listed by `GET /media`.

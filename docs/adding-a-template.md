@@ -116,6 +116,8 @@ defaults, extra)` from `core/typography/typography-field.ts` builds one for typo
   `params.photoSet` in `templates/preset-reel`); `slotGroupOf(slot, values)` gives the group in
   effect. `alignPairsInList(context, key, enabled)` (`core/pairs`) fits each after photo to its
   before photo in `prepareAssets`.
+- A video made for one of the owner's products: `product: productField()` in `params` and
+  `PRODUCT_PATH` in `ui.hiddenFields` (the editor shows it as a bar under the presets).
 - A library image picked in the settings and kept in presets (a title PNG):
   `imageAssetField({ label })` in `params` (a media id, `style` scope, widget `image-asset`: the
   admin opens the media dialog for it) plus `imageAssets: (props) => ({ key: id })` on the

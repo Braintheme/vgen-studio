@@ -13,6 +13,7 @@ import TextStage from '@/features/compose/components/TextStage.vue';
 import TextInspector from '@/features/compose/components/text-inspector/TextInspector.vue';
 import { useComposeScreen } from '@/features/compose/composables/useComposeScreen';
 import ComposeMediaPicker from './ComposeMediaPicker.vue';
+import ComposeProduct from './ComposeProduct.vue';
 
 /**
  * The editor itself, shared by the quick flow (the template's browser draft) and projects.
@@ -80,6 +81,7 @@ const activeItems = computed(() =>
         @update="screen.presets.updateSelected"
         @save-project="screen.saveAsProject.save"
       />
+      <ComposeProduct v-if="screen.product.enabled" :product="screen.product" />
       <ComposeSettingsForm
         v-model:track-id="screen.music.trackId.value"
         v-model:start-sec="screen.music.startSec.value"

@@ -6,6 +6,7 @@ export * from './renders.js';
 export * from './templates.js';
 export * from './music.js';
 export * from './presets.js';
+export * from './products.js';
 export * from './previews.js';
 export * from './projects.js';
 export * from './settings.js';

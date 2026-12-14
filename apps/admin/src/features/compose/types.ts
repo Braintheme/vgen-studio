@@ -5,6 +5,7 @@ import type {
   MediaSlotGroup,
   MediaWarning,
   MusicTrackDto,
+  ProductDto,
   SlotMediaKind,
   StockProviderId,
   TemplateOutput,
@@ -35,6 +36,9 @@ export interface MediaSlotView {
   readonly uploadProgress: number | null;
   readonly error: string | null;
 }
+
+/** What the product dialog saves. */
+export type ProductDraft = Pick<ProductDto, 'name' | 'price' | 'url' | 'notes'>;
 
 export interface SlotActionView {
   readonly id: string;
